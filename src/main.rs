@@ -1,21 +1,25 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 use std::error::Error;
-use std::path::PathBuf;
 
 use mangania::app;
-use mangania::cli::{self, Mode};
-use mangania::headless;
+use mangania::cli::{self, Args, Command};
 use mangania::storage::disk_cache::DiskCache;
 
 const USAGE: &str = "\
-usage: mangania [--prefetch N] [--list | --check | --render-page PAGE OUTPUT] [ARCHIVE]
+usage:
+  mangania [--prefetch N] [ARCHIVE]
+  mangania list ARCHIVE
+  mangania check ARCHIVE
+  mangania export ARCHIVE --out DIR [--pages RANGE] [--name TEMPLATE] [--force]
+  mangania render ARCHIVE --page N --out FILE
+  mangania --help
 
-  --list             print indexed pages and exit
-  --check            decode every page and report errors
-  --render-page N O  write page N (1-based) to image file O
-  --prefetch N       prefetch depth (2 pages per step except single-page mode)
-  --help             show this help";
+  --prefetch N   prefetch depth (2 pages per step except single-page mode)
+  --pages        pages to export: N, N-M, or N- (1-based, default all)
+  --name         output name template (default {book}_{page:03})
+  --force        overwrite existing files
+  --help         show this help";
 
 fn main() {
     #[cfg(windows)]
@@ -37,25 +41,26 @@ fn main() {
     }
 }
 
-fn run(args: cli::Args) -> Result<(), Box<dyn Error>> {
-    match args.mode {
-        Mode::Help => {
+fn run(args: Args) -> Result<(), Box<dyn Error>> {
+    let prefetch = args.prefetch;
+    match args.command {
+        Command::Help => {
             println!("{USAGE}");
             Ok(())
         }
-        Mode::Gui => app::run(args.path, args.prefetch),
-        Mode::List => headless::list(&required_path(args.path)?),
-        Mode::Check => {
-            let cache = DiskCache::default();
-            headless::check(&required_path(args.path)?, &cache)
-        }
-        Mode::Render { page, output } => {
-            let cache = DiskCache::default();
-            headless::render_page(&required_path(args.path)?, page, &output, &cache)
+        Command::Gui { path } => app::run(path, prefetch),
+        Command::List { path } => cli::list::list(&path),
+        Command::Check { path } => cli::check::check(&path, &DiskCache::default()),
+        Command::Export(args) => cli::export::export(
+            &args.path,
+            &args.output,
+            args.pages,
+            &args.name,
+            args.force,
+            &DiskCache::default(),
+        ),
+        Command::Render { path, page, output } => {
+            cli::render::render(&path, page, &output, &DiskCache::default())
         }
     }
-}
-
-fn required_path(path: Option<PathBuf>) -> Result<PathBuf, Box<dyn Error>> {
-    path.ok_or_else(|| std::io::Error::other("ARCHIVE path is required").into())
 }
