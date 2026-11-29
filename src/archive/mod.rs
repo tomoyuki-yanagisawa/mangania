@@ -2,10 +2,11 @@ pub mod adjacent;
 pub mod open;
 
 use std::cmp::Ordering;
+use std::collections::hash_map::DefaultHasher;
 use std::fs::File;
+use std::hash::{Hash, Hasher};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
-use std::time::SystemTime;
 
 use zip::ZipArchive;
 
@@ -15,22 +16,25 @@ const MAX_ENTRIES: usize = 100_000;
 const MAX_ENTRY_BYTES: u64 = 512 * 1024 * 1024;
 
 enum Source {
-    Zip(ZipArchive<File>),
-    Directory { root: PathBuf },
+    Zip {
+        zip: ZipArchive<File>,
+        cache_id: u64,
+    },
+    Directory {
+        root: PathBuf,
+    },
 }
 
 pub struct Archive {
     source: Source,
     pub pages: Vec<Page>,
-    pub(crate) path: PathBuf,
-    pub(crate) size: u64,
-    pub(crate) modified: Option<SystemTime>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Page {
     pub name: String,
     pub entry: usize,
+    pub(crate) display_index: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -78,21 +82,32 @@ impl Archive {
             pages.push(Page {
                 name: name.into_owned(),
                 entry,
+                display_index: 0,
             });
         }
 
         pages.sort_by(|a, b| natural_cmp(&a.name, &b.name));
+        // A numbered cache belongs to this exact display-ordered page list.
+        let mut hash = DefaultHasher::new();
+        (path, file_len, modified, pages.len()).hash(&mut hash);
+        for (index, page) in pages.iter_mut().enumerate() {
+            page.display_index = index;
+            let info = zip
+                .by_index_data(page.entry)
+                .map_err(|e| format!("entry {}: {e}", page.entry))?;
+            (page.entry, &page.name, info.size(), info.crc32()).hash(&mut hash);
+        }
         debug_log::log(format_args!(
             "archive: entries={} pages={}",
             zip.len(),
             pages.len()
         ));
         Ok(Self {
-            source: Source::Zip(zip),
+            source: Source::Zip {
+                zip,
+                cache_id: hash.finish(),
+            },
             pages,
-            path: path.to_path_buf(),
-            size: file_len,
-            modified,
         })
     }
 
@@ -119,7 +134,11 @@ impl Archive {
             if pages.len() >= MAX_ENTRIES {
                 return Err(format!("too many image files in {}", path.display()));
             }
-            pages.push(Page { name, entry: 0 });
+            pages.push(Page {
+                name,
+                entry: 0,
+                display_index: 0,
+            });
         }
         if pages.is_empty() {
             return Err(format!("no supported images in {}", path.display()));
@@ -128,6 +147,7 @@ impl Archive {
         pages.sort_by(|a, b| natural_cmp(&a.name, &b.name));
         for (index, page) in pages.iter_mut().enumerate() {
             page.entry = index;
+            page.display_index = index;
         }
         debug_log::log(format_args!(
             "directory: path={} pages={}",
@@ -139,9 +159,6 @@ impl Archive {
                 root: path.to_path_buf(),
             },
             pages,
-            path: path.to_path_buf(),
-            size: 0,
-            modified: None,
         })
     }
 
@@ -149,17 +166,24 @@ impl Archive {
     pub(crate) fn directory_root(&self) -> Option<&Path> {
         match &self.source {
             Source::Directory { root } => Some(root),
-            Source::Zip(_) => None,
+            Source::Zip { .. } => None,
         }
     }
 
-    /// Returns ZIP metadata used by the disk cache key and extraction path.
-    pub fn entry_info(&mut self, entry: usize) -> Result<EntryInfo, String> {
-        let Source::Zip(zip) = &mut self.source else {
+    pub(crate) fn cache_id(&self) -> Option<u64> {
+        match &self.source {
+            Source::Zip { cache_id, .. } => Some(*cache_id),
+            Source::Directory { .. } => None,
+        }
+    }
+
+    /// Reads entry metadata from the in-memory ZIP index without seeking.
+    pub fn entry_info(&self, entry: usize) -> Result<EntryInfo, String> {
+        let Source::Zip { zip, .. } = &self.source else {
             return Err("not a ZIP archive".to_string());
         };
         let file = zip
-            .by_index(entry)
+            .by_index_data(entry)
             .map_err(|e| format!("entry {entry}: {e}"))?;
         if file.size() > MAX_ENTRY_BYTES {
             return Err(format!("entry {entry} is too large"));
@@ -172,7 +196,7 @@ impl Archive {
 
     /// Streams a decompressed entry into `writer` without buffering it in memory.
     pub fn write_index<W: Write>(&mut self, entry: usize, writer: &mut W) -> Result<u64, String> {
-        let Source::Zip(zip) = &mut self.source else {
+        let Source::Zip { zip, .. } = &mut self.source else {
             return Err("not a ZIP archive".to_string());
         };
         let file = zip

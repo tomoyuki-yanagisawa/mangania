@@ -1,5 +1,7 @@
 mod common;
 
+use std::fs::File;
+use std::io::{Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use mangania::archive::Archive;
@@ -13,7 +15,7 @@ fn page_file(cache: &DiskCache, archive: &mut Archive, page: usize) -> PageFile 
 
 fn source(cache: &DiskCache, archive: &mut Archive, page: usize) -> Result<PathBuf, String> {
     let page = archive.pages[page].clone();
-    cache.source(archive, page.entry, &page.name)
+    cache.page_path(archive, &page).map(|file| file.path)
 }
 
 fn decode(
@@ -41,7 +43,9 @@ fn extracts_on_miss_and_reuses_on_hit() {
     let image = common::png();
     let path = common::temp_zip(&[("1.png", image.as_slice())]);
     let cache = common::cache_for(&path);
-    let mut archive = Archive::open(&path).unwrap();
+    let zip = File::open(&path).unwrap();
+    let mut cursor = zip.try_clone().unwrap();
+    let mut archive = Archive::from_file(zip, &path).unwrap();
 
     let first = page_file(&cache, &mut archive, 0);
     assert!(first.cached);
@@ -52,32 +56,75 @@ fn extracts_on_miss_and_reuses_on_hit() {
         (4, 3)
     );
 
+    // A duplicate handle shares the file cursor. A hit must not seek to the
+    // ZIP entry, even when the cursor starts somewhere else.
+    cursor.seek(SeekFrom::Start(0)).unwrap();
     let second = page_file(&cache, &mut archive, 0);
+    assert_eq!(cursor.stream_position().unwrap(), 0);
     assert!(second.cached);
     assert_eq!(first.path, second.path);
-    let files = cache_files(cache.directory());
+    let directory = first.path.parent().unwrap();
+    assert_eq!(directory.parent().unwrap(), cache.directory());
+    assert!(first.path.ends_with("000001.png"));
+    let files = cache_files(directory);
     assert_eq!(files.len(), 1);
-    assert!(!files[0].to_string_lossy().contains(".tmp"));
+    assert_eq!(files[0], first.path);
 
     common::cleanup(&path);
 }
 
 #[test]
-fn archive_change_selects_a_different_cache_file() {
-    let path = common::temp_zip(&[("1.png", common::png().as_slice())]);
+fn caches_only_requested_pages_using_display_order_and_original_bytes() {
+    let path = common::temp_zip(&[
+        ("chapter/10.JPG", b"ten"),
+        ("chapter/2.png", b"two"),
+        ("chapter/3.webp", b"three"),
+    ]);
+    let cache = common::cache_for(&path);
+    let mut archive = Archive::open(&path).unwrap();
+    let last = source(&cache, &mut archive, 2).unwrap();
+    let first = source(&cache, &mut archive, 0).unwrap();
+
+    let directory = first.parent().unwrap();
+    assert_eq!(last.parent(), Some(directory));
+    assert_eq!(
+        cache_files(directory),
+        [directory.join("000001.png"), directory.join("000003.jpg")]
+    );
+    assert_eq!(std::fs::read(first).unwrap(), b"two");
+    assert_eq!(std::fs::read(last).unwrap(), b"ten");
+    common::cleanup(&path);
+}
+
+#[test]
+fn changing_one_page_selects_a_different_archive_directory() {
+    let path = common::temp_zip(&[("1.png", b"same"), ("2.png", b"old")]);
     let cache = common::cache_for(&path);
     let mut archive = Archive::open(&path).unwrap();
     let first = source(&cache, &mut archive, 0).unwrap();
     drop(archive);
 
-    let replacement = common::temp_zip(&[("1.png", b"different image bytes".as_slice())]);
+    let metadata = std::fs::metadata(&path).unwrap();
+    let replacement = common::temp_zip(&[("1.png", b"same"), ("2.png", b"new")]);
+    assert_eq!(
+        std::fs::metadata(&replacement).unwrap().len(),
+        metadata.len()
+    );
     std::fs::copy(&replacement, &path).unwrap();
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&path)
+        .unwrap()
+        .set_modified(metadata.modified().unwrap())
+        .unwrap();
     common::cleanup(&replacement);
 
     let mut archive = Archive::open(&path).unwrap();
     let second = source(&cache, &mut archive, 0).unwrap();
-    assert_ne!(first, second);
-    assert_eq!(std::fs::read(second).unwrap(), b"different image bytes");
+    assert_ne!(first.parent(), second.parent());
+    assert_eq!(std::fs::read(second).unwrap(), b"same");
+    let changed = source(&cache, &mut archive, 1).unwrap();
+    assert_eq!(std::fs::read(changed).unwrap(), b"new");
 
     common::cleanup(&path);
 }
