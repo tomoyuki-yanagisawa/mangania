@@ -30,12 +30,14 @@ ZIP 内の漫画画像を高速に読むための、小さなネイティブビ�
 
 | モジュール | 責務 |
 | --- | --- |
-| `main.rs` | GUI / CLI 共通の入口 |
+| `main.rs` | GUI の入口（`mangania`） |
+| `bin/mangania-cli.rs` | CLI の入口（`mangania-cli`） |
 | `cli/` | サブコマンドの解析と実行（list / check / export / render） |
-| `app/` | winit イベントループ、App 状態、描画、入力、ファイル操作、ウィンドウ操作 |
-| `app/commands.rs` | 表示設定、全画面切替、メニュー操作 |
-| `app/event.rs` | ワーカー / メニューから UI へのイベント |
-| `app/window.rs` | ウィンドウと描画面の所有、直前のフレームの保持 |
+| `gui/` | winit イベントループ、App 状態、描画、入力、ファイル操作、ウィンドウ操作 |
+| `gui/args.rs` | GUI の引数（書庫パスと先読み数） |
+| `gui/commands.rs` | 表示設定、全画面切替、メニュー操作 |
+| `gui/event.rs` | ワーカー / メニューから UI へのイベント |
+| `gui/window.rs` | ウィンドウと描画面の所有、直前のフレームの保持 |
 | `archive/mod.rs` | ZIP / ディレクトリの索引、自然順、安全なページ読み出し |
 | `archive/open.rs` | 形式判定、アプリ共通のエントリ API |
 | `archive/adjacent.rs` | 同じ種類の前後のアーカイブ / 画像フォルダを探索 |
@@ -178,19 +180,18 @@ softbuffer のピクセルバッファ
 
 ## 12. CLI / ヘッドレス
 
-GUI を開かずに確認・書き出しができます。サブコマンドで指定します。
+GUI を開かずに確認・書き出しができます。CLI は `mangania-cli`、GUI は `mangania` です。CLI はサブコマンドで指定します。
 
-- 引数なし、または書庫パスだけを指定すると GUI を開きます。
-- `list ARCHIVE`: 自然順のページ一覧を表示
-- `check ARCHIVE`: 全ページをデコードしてエラーを報告
-- `export ARCHIVE --out DIR`: 元画像バイト列を表示順に書き出す
+- `mangania-cli list ARCHIVE`: 自然順のページ一覧を表示
+- `mangania-cli check ARCHIVE`: 全ページをデコードしてエラーを報告
+- `mangania-cli export ARCHIVE --out DIR`: 元画像バイト列を表示順に書き出す
   - `--pages N|N-M|N-`: 1始まりの範囲。省略時は全ページ
   - `--name TEMPLATE`: 出力名。省略時は GUI と同じ `{book}_{page:03}`
   - `--force`: 既存ファイルを上書きする。省略時はスキップ
   - 同じ実行内で出力名が重複する場合は、書き込み前にエラーにする
-- `render ARCHIVE --page N --out FILE`: 指定ページをデコードし、画像として保存
-- `--prefetch N`: 先読みする段数（GUI のみ。単ページ表示ではページ数、見開き・混合表示では2ページ単位。`config.toml` の `prefetch` を上書き）
-- `--help`: 使い方
+- `mangania-cli render ARCHIVE --page N --out FILE`: 指定ページをデコードし、画像として保存
+- `mangania-cli --help`: 使い方
+- GUI の `mangania` は書庫パスと `--prefetch N` だけを受け付けます。`--prefetch` は `config.toml` の `prefetch` を上書きします（単ページ表示ではページ数、見開き・混合表示では2ページ単位）。
 
 ## 13. テスト
 

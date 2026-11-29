@@ -78,6 +78,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item "target/release/mangania.exe" dist/
+          Copy-Item "target/release/mangania-cli.exe" dist/
           Copy-Item "README.md" dist/
           Copy-Item "LICENSE-MIT" dist/
           Copy-Item "LICENSE-APACHE" dist/
@@ -90,6 +91,7 @@ jobs:
         run: |
           mkdir -p dist
           cp target/release/mangania dist/
+          cp target/release/mangania-cli dist/
           cp README.md dist/
           cp LICENSE-MIT LICENSE-APACHE dist/
           platform="${{ matrix.platform }}"
@@ -133,6 +135,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item "target/x86_64-win7-windows-msvc/release/mangania.exe" dist/
+          Copy-Item "target/x86_64-win7-windows-msvc/release/mangania-cli.exe" dist/
           Copy-Item "README.md" dist/
           Copy-Item "LICENSE-MIT" dist/
           Copy-Item "LICENSE-APACHE" dist/

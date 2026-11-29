@@ -24,25 +24,25 @@ cargo run --release -- --prefetch 4 path/to/book.zip
 
 引数なしで起動した場合は空のウィンドウが開きます。ZIP または画像フォルダをウィンドウへドラッグ＆ドロップすると読み込みます。画像フォルダは選択したフォルダ直下の画像だけを読みます。サブフォルダを読むときは、そのフォルダを開き直してください。
 
-GUI を開かずに確認・書き出しもできます。サブコマンドで指定します。
+GUI を開かずに確認・書き出しもできます。CLI は `mangania-cli` で、サブコマンドを指定します。
 
 ```sh
 # ページ一覧（自然順）を表示
-cargo run --release -- list path/to/book.zip
+cargo run --release --bin mangania-cli -- list path/to/book.zip
 
 # 全ページをデコードしてエラーを確認（失敗時は終了コード1）
-cargo run --release -- check path/to/book.zip
+cargo run --release --bin mangania-cli -- check path/to/book.zip
 
 # 元画像のまま書き出す（--pages は 3 / 2-5 / 4- の形式。省略時は全ページ）
-cargo run --release -- export path/to/book.zip --out out --pages 1-5
+cargo run --release --bin mangania-cli -- export path/to/book.zip --out out --pages 1-5
 
 # 指定ページをデコードして画像として出力（1始まり）
-cargo run --release -- render path/to/book.zip --page 1 --out out.png
+cargo run --release --bin mangania-cli -- render path/to/book.zip --page 1 --out out.png
 ```
 
 `export` の出力名は GUI と同じ `{book}_{page:03}` が既定です。`--name "{page}"` などで変更でき、既存ファイルは `--force` を付けたときだけ上書きします。
 
-Windows の exe は GUI サブシステムでビルドしているため、ダブルクリックではコンソールウィンドウが開きません。`list` などの CLI コマンドでは親コンソールに接続し、標準出力のリダイレクトも維持します。ウィンドウのタイトルバーとタスクバーには、`assets/icon.svg` からビルド時に生成したアプリアイコンを表示します（Windows のみ）。
+GUI の `mangania` は Windows では GUI サブシステム、CLI の `mangania-cli` はコンソールサブシステムでビルドするため、ダブルクリックでコンソールウィンドウが開くことはありません。ウィンドウのタイトルバーとタスクバーには、`assets/icon.svg` からビルド時に生成したアプリアイコンを表示します（Windows のみ）。
 
 | 操作 | キー・マウス |
 | --- | --- |
@@ -334,9 +334,12 @@ cargo +nightly build -Z build-std --target x86_64-win7-windows-msvc --release
 ```text
 src/
 ├── lib.rs       # ライブラリ入口（コアAPI）
-├── main.rs      # GUI / CLI の入口
-├── app/
+├── main.rs      # GUI の入口（mangania）
+├── bin/
+│   └── mangania-cli.rs # CLI の入口（mangania-cli）
+├── gui/
 │   ├── mod.rs   # run、App、イベントループ
+│   ├── args.rs  # GUI の引数（書庫パス、先読み数）
 │   ├── commands.rs # 表示設定、全画面、メニュー操作
 │   ├── draw.rs  # 描画、ビューポート、画像受信
 │   ├── event.rs # ワーカー・メニューから届くイベント
@@ -369,7 +372,6 @@ src/
 ├── platform/
 │   ├── menu.rs # ネイティブメニュー共通のコマンド、ラベル、チェック状態
 │   ├── windows/
-│   │   ├── console.rs  # 親コンソールへの接続
 │   │   ├── icon.rs     # タイトルバー / タスクバーのアイコン（build.rs 生成）
 │   │   ├── menu_bar.rs # Win32 メニューバー、WM_COMMAND / アクティブ化クリック
 │   │   └── shortcut.rs # .lnk の COM 解決

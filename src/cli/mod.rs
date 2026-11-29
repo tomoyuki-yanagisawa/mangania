@@ -10,16 +10,12 @@ mod pages;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::config::DEFAULT_PREFETCH;
 use crate::export::DEFAULT_EXPORT_NAME;
 
 pub use pages::Pages;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
-    Gui {
-        path: Option<PathBuf>,
-    },
     List {
         path: PathBuf,
     },
@@ -44,67 +40,33 @@ pub struct ExportArgs {
     pub force: bool,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct Args {
-    pub prefetch: Option<usize>,
-    pub command: Command,
-}
-
-/// Parses the global `--prefetch` option and one subcommand.
-///
-/// Without a subcommand, the first argument is the GUI archive path.
-pub fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, String> {
-    let mut args = args;
-    let mut prefetch = None;
+/// Parses exactly one subcommand. The GUI has its own parser in `gui::args`.
+pub fn parse(args: impl Iterator<Item = OsString>) -> Result<Command, String> {
     let mut rest = Vec::new();
-    while let Some(arg) = args.next() {
+    for arg in args {
         match arg.to_str() {
-            Some("--prefetch") => {
-                prefetch = Some(
-                    args.next()
-                        .and_then(|value| value.to_str().and_then(|value| value.parse().ok()))
-                        .unwrap_or(DEFAULT_PREFETCH),
-                );
-            }
-            Some("--help") | Some("-h") => {
-                return Ok(Args {
-                    prefetch,
-                    command: Command::Help,
-                });
-            }
+            Some("--help") | Some("-h") => return Ok(Command::Help),
             _ => rest.push(arg),
         }
     }
 
     let mut rest = rest.into_iter();
-    let Some(first) = rest.next() else {
-        return Ok(Args {
-            prefetch,
-            command: Command::Gui { path: None },
-        });
-    };
-    let command = match first.to_str() {
-        Some("list") => Command::List {
+    let first = rest.next().ok_or("COMMAND is required; try --help")?;
+    let name = first.to_str().ok_or("COMMAND must be UTF-8")?;
+    match name {
+        "list" => Ok(Command::List {
             path: one_path(rest)?,
-        },
-        Some("check") => Command::Check {
+        }),
+        "check" => Ok(Command::Check {
             path: one_path(rest)?,
-        },
-        Some("export") => Command::Export(export_args(rest)?),
-        Some("render") => {
+        }),
+        "export" => Ok(Command::Export(export_args(rest)?)),
+        "render" => {
             let (path, page, output) = render_args(rest)?;
-            Command::Render { path, page, output }
+            Ok(Command::Render { path, page, output })
         }
-        _ => {
-            if let Some(extra) = rest.next() {
-                return Err(format!("unexpected argument: {}", extra.to_string_lossy()));
-            }
-            Command::Gui {
-                path: Some(PathBuf::from(first)),
-            }
-        }
-    };
-    Ok(Args { prefetch, command })
+        _ => Err(format!("unknown command: {name}; try --help")),
+    }
 }
 
 fn one_path(mut rest: impl Iterator<Item = OsString>) -> Result<PathBuf, String> {
