@@ -149,7 +149,7 @@ enum Layout {
 
 pub(crate) struct Viewer {
     pub(crate) path: PathBuf,
-    pub(crate) pages: Vec<Page>,
+    pub(crate) pages: Arc<[Page]>,
     pub(crate) current: usize,
     pub(crate) prefetch: Prefetch,
     pub(crate) cache: PageCache,
@@ -162,7 +162,7 @@ pub(crate) struct Viewer {
 impl Viewer {
     pub(crate) fn new(
         path: PathBuf,
-        pages: Vec<Page>,
+        pages: Arc<[Page]>,
         prefetch: Prefetch,
         depth: usize,
         cache_limits: CacheLimits,
@@ -265,12 +265,11 @@ impl Viewer {
         page < self.pages.len() && !self.has_page(page) && self.error(page).is_none()
     }
 
-    fn push_job(&self, jobs: &mut Vec<(usize, usize, String)>, page: usize, visible: bool) {
+    fn push_job(&self, jobs: &mut Vec<usize>, page: usize, visible: bool) {
         if !self.needs_request(page) || (!visible && self.states[page].rejected) {
             return;
         }
-        let page_info = &self.pages[page];
-        jobs.push((page, page_info.entry, page_info.name.clone()));
+        jobs.push(page);
     }
 
     /// Resizes a decoded page once to its display size and caches it. The

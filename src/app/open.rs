@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
+use crate::archive::Page;
 use crate::archive::open::Entry;
 use crate::debug_log;
 use crate::export;
@@ -46,7 +48,7 @@ impl App {
                     return;
                 }
 
-                let pages = std::mem::take(&mut archive.pages);
+                let pages: Arc<[Page]> = std::mem::take(&mut archive.pages).into();
                 let proxy = self.proxy.clone();
                 let cache = DiskCache::default();
                 let cache_limits = CacheLimits {
@@ -54,9 +56,13 @@ impl App {
                     bytes: self.config.cache_bytes(),
                 };
                 let decode_batch_size = self.config.effective_decode_batch_size();
-                let prefetch = Prefetch::start(archive, cache, decode_batch_size, move || {
-                    proxy.send_event(UserEvent::ImageReady).is_ok()
-                });
+                let prefetch = Prefetch::start(
+                    archive,
+                    Arc::clone(&pages),
+                    cache,
+                    decode_batch_size,
+                    move || proxy.send_event(UserEvent::ImageReady).is_ok(),
+                );
                 self.viewer = Some(Viewer::new(
                     resolved_path,
                     pages,
