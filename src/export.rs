@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use same_file::Handle;
 
-use crate::archive::open::Entry;
+use crate::archive::{Page, open::Entry};
 use crate::config::{Config, DEFAULT_EXPORT_NAME};
 use crate::storage::atomic_write::atomic_write;
 use crate::storage::disk_cache::DiskCache;
@@ -14,14 +14,46 @@ pub fn save_current_page(
     config: &Config,
     cache: &DiskCache,
 ) -> Result<PathBuf, String> {
-    let mut entry = Entry::open(archive_path)?;
+    let entry = Entry::open(archive_path)?;
     let page_info = entry
         .page(page)
         .cloned()
         .ok_or_else(|| "page out of range".to_string())?;
+    save_page(entry, page, &page_info, config, cache)
+}
+
+/// Saves a page from an earlier index. `page` is its original display index,
+/// used only to expand the export filename.
+pub fn save_viewed_page(
+    archive_path: &Path,
+    page: usize,
+    selected: &Page,
+    config: &Config,
+    cache: &DiskCache,
+) -> Result<PathBuf, String> {
+    let entry = Entry::open(archive_path)?;
+    let is_directory = entry.archive.directory_root().is_some();
+    let page_info = entry
+        .pages()
+        .iter()
+        .find(|candidate| {
+            candidate.name == selected.name && (is_directory || candidate.entry == selected.entry)
+        })
+        .cloned()
+        .ok_or_else(|| format!("selected page is no longer available: {}", selected.name))?;
+    save_page(entry, page, &page_info, config, cache)
+}
+
+fn save_page(
+    mut entry: Entry,
+    page: usize,
+    page_info: &Page,
+    config: &Config,
+    cache: &DiskCache,
+) -> Result<PathBuf, String> {
     let entry_name = page_info.name.as_str();
 
-    let book = if entry.path.is_dir() {
+    let book = if entry.archive.directory_root().is_some() {
         entry.path.file_name()
     } else {
         entry.path.file_stem()
@@ -47,7 +79,7 @@ pub fn save_current_page(
     let output = config
         .resolved_export_dir()
         .join(format!("{stem}.{extension}"));
-    let source = cache.page_path(&mut entry.archive, &page_info)?.path;
+    let source = cache.page_path(&mut entry.archive, page_info)?.path;
     copy_page(&source, &output)
         .map_err(|error| format!("copy {} to {}: {error}", source.display(), output.display()))?;
     Ok(output)

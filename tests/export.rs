@@ -1,6 +1,7 @@
 mod common;
 
 use image::ImageFormat;
+use mangania::archive::open::Entry;
 use mangania::config::Config;
 use mangania::export;
 use mangania::storage::disk_cache::DiskCache;
@@ -135,4 +136,49 @@ fn saves_sorted_page_with_matching_name_and_bytes() {
     assert_eq!(output, out_dir.join("1_2.png"));
     assert_eq!(std::fs::read(output).unwrap(), b"two");
     common::cleanup(&archive_path);
+}
+
+#[test]
+fn saves_viewed_image_after_directory_order_changes() {
+    let root = common::temp_dir();
+    let source = root.join("book");
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(source.join("2.png"), b"selected").unwrap();
+    let entry = Entry::open(&source).unwrap();
+    let page = entry.page(0).unwrap();
+    let config = Config {
+        export_dir: Some(root.join("out")),
+        export_name: "{page}_{name}".into(),
+        ..Config::default()
+    };
+    let cache = DiskCache::new(root.join("cache"));
+
+    std::fs::write(source.join("1.png"), b"other").unwrap();
+    let output = export::save_viewed_page(&source, 0, page, &config, &cache).unwrap();
+    assert!(output.ends_with("1_2.png"));
+    assert_eq!(std::fs::read(&output).unwrap(), b"selected");
+
+    std::fs::remove_file(source.join("2.png")).unwrap();
+    assert!(export::save_viewed_page(&source, 0, page, &config, &cache).is_err());
+    assert_eq!(std::fs::read(output).unwrap(), b"selected");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn rejects_zip_page_when_entry_number_and_name_do_not_match() {
+    let path = common::temp_zip(&[("1.png", b"one"), ("2.png", b"two")]);
+    let entry = Entry::open(&path).unwrap();
+    let mut selected = entry.page(0).unwrap().clone();
+    selected.entry = entry.page(1).unwrap().entry;
+    let out = path.parent().unwrap().join("out");
+    let config = Config {
+        export_dir: Some(out.clone()),
+        ..Config::default()
+    };
+
+    assert!(
+        export::save_viewed_page(&path, 0, &selected, &config, &common::cache_for(&path)).is_err()
+    );
+    assert!(!out.exists());
+    common::cleanup(&path);
 }

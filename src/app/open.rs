@@ -106,6 +106,7 @@ impl App {
         };
         let path = viewer.path.clone();
         let page = viewer.current;
+        let selected = viewer.pages[page].clone();
         let config = self.config.clone();
         let generation = self.viewer_generation;
         let proxy = self.proxy.clone();
@@ -114,7 +115,7 @@ impl App {
         self.update_title();
         std::thread::spawn(move || {
             let cache = DiskCache::default();
-            let result = export::save_current_page(&path, page, &config, &cache);
+            let result = export::save_viewed_page(&path, page, &selected, &config, &cache);
             let _ = proxy.send_event(UserEvent::Saved { generation, result });
         });
     }
