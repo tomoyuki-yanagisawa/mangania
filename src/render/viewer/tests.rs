@@ -19,6 +19,7 @@ fn test_viewer_scaled(mode: DisplayMode, pages: usize, allow_upscale: bool) -> V
         .map(|entry| Page {
             name: format!("{entry}.png"),
             entry,
+            display_index: entry,
         })
         .collect();
     Viewer::new(

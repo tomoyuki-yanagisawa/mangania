@@ -1,12 +1,9 @@
-use std::collections::hash_map::DefaultHasher;
 use std::fs::{self, File, OpenOptions};
-use std::hash::{Hash, Hasher};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::SystemTime;
 
-use crate::archive::{Archive, EntryInfo, Page};
+use crate::archive::{Archive, Page};
 use crate::debug_log;
 
 const TEMP_PREFIX: &str = ".mangania-tmp-";
@@ -15,9 +12,8 @@ static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// Persistent cache for decompressed ZIP entries.
 ///
-/// The cache directory is the only page-read path: every page is extracted to
-/// a file here and decoded from that file. Files are removed only by the
-/// explicit `clear` action.
+/// ZIP pages are extracted on demand as numbered files in a directory per
+/// archive version. Image directories are read in place.
 pub struct DiskCache {
     directory: PathBuf,
 }
@@ -45,8 +41,8 @@ impl DiskCache {
 
     /// Returns the local file for a page.
     ///
-    /// ZIP entries are extracted to the cache first; directory pages are used
-    /// in place.
+    /// ZIP entries are cached under their one-based display number; directory
+    /// pages are used in place.
     pub fn page_path(&self, archive: &mut Archive, page: &Page) -> Result<PageFile, String> {
         if let Some(root) = archive.directory_root() {
             return Ok(PageFile {
@@ -54,29 +50,18 @@ impl DiskCache {
                 cached: false,
             });
         }
-        let path = self.source(archive, page.entry, &page.name)?;
+        let path = self.source(archive, page)?;
         Ok(PageFile { path, cached: true })
     }
 
     /// Returns the cached file for an archive entry, extracting it on a miss.
-    pub fn source(
-        &self,
-        archive: &mut Archive,
-        entry: usize,
-        name: &str,
-    ) -> Result<PathBuf, String> {
+    fn source(&self, archive: &mut Archive, page: &Page) -> Result<PathBuf, String> {
+        let entry = page.entry;
         let info = archive.entry_info(entry)?;
-        self.ensure_directory()?;
-
-        let key = CacheKey {
-            archive_path: &archive.path,
-            archive_size: archive.size,
-            archive_modified: archive.modified,
-            entry,
-            entry_name: name,
-            info,
-        };
-        let path = self.directory.join(key.filename());
+        let id = archive.cache_id().ok_or("not a ZIP archive")?;
+        let number = page.display_index + 1;
+        let directory = self.directory.join(format!("{id:016x}"));
+        let path = directory.join(format!("{number:06}.{}", extension(&page.name)));
 
         if self.is_valid(&path, info.size)? {
             debug_log::log(format_args!(
@@ -106,11 +91,6 @@ impl DiskCache {
         }
     }
 
-    fn ensure_directory(&self) -> Result<(), String> {
-        fs::create_dir_all(&self.directory)
-            .map_err(|error| format!("create disk cache {}: {error}", self.directory.display()))
-    }
-
     fn is_valid(&self, path: &Path, size: u64) -> Result<bool, String> {
         match fs::metadata(path) {
             Ok(metadata) if metadata.is_file() && metadata.len() == size => Ok(true),
@@ -137,7 +117,10 @@ impl DiskCache {
         path: &Path,
         size: u64,
     ) -> Result<(), String> {
-        let (temp, mut file) = self.create_temp()?;
+        let directory = path.parent().expect("cache file has an archive directory");
+        fs::create_dir_all(directory)
+            .map_err(|error| format!("create disk cache {}: {error}", directory.display()))?;
+        let (temp, mut file) = Self::create_temp(directory)?;
         let result = (|| -> Result<(), String> {
             let copied = archive
                 .write_index(entry, &mut file)
@@ -203,12 +186,10 @@ impl DiskCache {
         }
     }
 
-    fn create_temp(&self) -> Result<(PathBuf, File), String> {
+    fn create_temp(directory: &Path) -> Result<(PathBuf, File), String> {
         for _ in 0..16 {
             let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-            let path = self
-                .directory
-                .join(format!("{TEMP_PREFIX}{}-{id}.tmp", std::process::id()));
+            let path = directory.join(format!("{TEMP_PREFIX}{}-{id}.tmp", std::process::id()));
             match OpenOptions::new().write(true).create_new(true).open(&path) {
                 Ok(file) => return Ok((path, file)),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -216,24 +197,6 @@ impl DiskCache {
             }
         }
         Err("could not create a unique disk cache temp file".to_string())
-    }
-}
-
-#[derive(Hash)]
-struct CacheKey<'a> {
-    archive_path: &'a Path,
-    archive_size: u64,
-    archive_modified: Option<SystemTime>,
-    entry: usize,
-    entry_name: &'a str,
-    info: EntryInfo,
-}
-
-impl CacheKey<'_> {
-    fn filename(&self) -> String {
-        let mut hash = DefaultHasher::new();
-        self.hash(&mut hash);
-        format!("{:016x}.{}", hash.finish(), extension(self.entry_name))
     }
 }
 
