@@ -11,15 +11,15 @@ use crate::debug_log;
 use crate::render::decode::decode_page;
 use crate::storage::disk_cache::DiskCache;
 
-struct Job {
-    page: usize,
-    entry: usize,
-    name: String,
+struct Queue {
+    jobs: VecDeque<usize>,
+    closed: bool,
 }
 
-struct Queue {
-    jobs: VecDeque<Job>,
-    closed: bool,
+impl Queue {
+    fn take_batch(&mut self, batch_size: usize) -> Vec<usize> {
+        self.jobs.drain(..self.jobs.len().min(batch_size)).collect()
+    }
 }
 
 struct Shared {
@@ -36,8 +36,10 @@ pub struct Prefetch {
 impl Prefetch {
     /// Spawns one queue worker. Up to `batch_size` pages are extracted
     /// sequentially, then decoded in parallel with scoped threads.
+    /// `pages` is the display-ordered index for `archive`.
     pub fn start(
         mut archive: Archive,
+        pages: Arc<[Page]>,
         cache: DiskCache,
         batch_size: usize,
         notify: impl Fn() -> bool + Send + 'static,
@@ -55,96 +57,83 @@ impl Prefetch {
         thread::spawn(move || {
             debug_log::log(format_args!("worker: started batch_size={batch_size}"));
             loop {
-                let first = {
+                let jobs = {
                     let mut queue = worker_shared.queue.lock().unwrap();
                     loop {
                         if queue.closed {
                             debug_log::log(format_args!("worker: closed"));
                             return;
                         }
-                        if let Some(job) = queue.jobs.pop_front() {
-                            break job;
+                        if !queue.jobs.is_empty() {
+                            break queue.take_batch(batch_size);
                         }
                         queue = worker_shared.ready.wait(queue).unwrap();
                     }
                 };
 
-                let mut jobs = vec![first];
-                {
-                    let mut queue = worker_shared.queue.lock().unwrap();
-                    while jobs.len() < batch_size {
-                        let Some(job) = queue.jobs.pop_front() else {
-                            break;
-                        };
-                        jobs.push(job);
-                    }
-                }
-
                 let mut extracted = Vec::with_capacity(jobs.len());
-                for job in jobs {
+                for page in jobs {
                     let started = Instant::now();
-                    debug_log::log(format_args!(
-                        "job start: page={} entry={} batch={}",
-                        job.page + 1,
-                        job.entry,
-                        extracted.len() + 1
-                    ));
-                    let page = Page {
-                        name: job.name.clone(),
-                        entry: job.entry,
-                    };
-                    let file = cache.page_path(&mut archive, &page);
-                    extracted.push((job, file, started));
+                    let file = pages
+                        .get(page)
+                        .ok_or_else(|| "page out of range".to_string())
+                        .and_then(|source| {
+                            debug_log::log(format_args!(
+                                "job start: page={} entry={} batch={}",
+                                page + 1,
+                                source.entry,
+                                extracted.len() + 1
+                            ));
+                            cache.page_path(&mut archive, source)
+                        });
+                    extracted.push((page, file, started));
                 }
 
                 let mut keep_going = true;
                 thread::scope(|scope| {
                     let mut handles = Vec::with_capacity(extracted.len());
-                    for (job, file, started) in extracted {
+                    for (page, file, started) in extracted {
                         let cache = &cache;
-                        let page = job.page;
                         handles.push((
                             page,
                             started,
-                            scope.spawn(move || {
-                                let result = match file {
-                                    Ok(file) => {
-                                        match std::panic::catch_unwind(
-                                            std::panic::AssertUnwindSafe(|| {
-                                                let image = decode_page(cache, &file)?;
-                                                debug_log::log(format_args!(
-                                                    "job decode: page={} {}x{} in {:.1}ms",
-                                                    page + 1,
-                                                    image.width(),
-                                                    image.height(),
-                                                    started.elapsed().as_secs_f64() * 1000.0
-                                                ));
-                                                Ok(Arc::new(image))
-                                            }),
-                                        ) {
-                                            Ok(result) => result,
-                                            Err(payload) => Err(format!(
-                                                "decode panicked: {}",
-                                                panic_message(payload)
-                                            )),
-                                        }
+                            scope.spawn(move || match file {
+                                Ok(file) => {
+                                    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(
+                                        || {
+                                            let image = decode_page(cache, &file)?;
+                                            debug_log::log(format_args!(
+                                                "job decode: page={} {}x{} in {:.1}ms",
+                                                page + 1,
+                                                image.width(),
+                                                image.height(),
+                                                started.elapsed().as_secs_f64() * 1000.0
+                                            ));
+                                            Ok(Arc::new(image))
+                                        },
+                                    )) {
+                                        Ok(result) => result,
+                                        Err(payload) => Err(format!(
+                                            "decode panicked: {}",
+                                            panic_message(payload)
+                                        )),
                                     }
-                                    Err(error) => Err(error),
-                                };
-                                (page, result)
+                                }
+                                Err(error) => Err(error),
                             }),
                         ));
                     }
 
                     for (page, started, handle) in handles {
+                        let page_number = page.saturating_add(1);
                         let result = match handle.join() {
-                            Ok((_, result)) => result,
+                            Ok(result) => result,
                             Err(payload) => {
                                 Err(format!("decode panicked: {}", panic_message(payload)))
                             }
                         };
                         if let Err(error) = &result {
-                            debug_log::log(format_args!("job failed: page={} {error}", page + 1));
+                            debug_log::log(format_args!("job failed: page={page_number} {error}"));
                         }
                         if sender.send((page, result)).is_err() {
                             debug_log::log(format_args!("worker: result receiver dropped"));
@@ -152,8 +141,7 @@ impl Prefetch {
                             break;
                         }
                         debug_log::log(format_args!(
-                            "job done: page={} in {:.1}ms",
-                            page + 1,
+                            "job done: page={page_number} in {:.1}ms",
                             started.elapsed().as_secs_f64() * 1000.0
                         ));
                         if !notify() {
@@ -177,26 +165,24 @@ impl Prefetch {
         }
     }
 
-    /// Replaces the queued jobs with `jobs` in decode order. The caller puts
-    /// visible pages first, followed by prefetch pages. Running jobs are kept;
-    /// their results still arrive. Cached pages are simply not enqueued.
-    pub fn set_jobs(&mut self, jobs: Vec<(usize, usize, String)>) {
+    /// Replaces the queued jobs with indices into the shared page list. The caller
+    /// puts uncached visible pages first, followed by prefetch pages. Jobs already
+    /// taken by the worker are kept and their results still arrive.
+    pub fn set_jobs(&mut self, jobs: Vec<usize>) {
         let mut queue = self.shared.queue.lock().unwrap();
         if queue.closed {
             return;
         }
         // Queued jobs are only page metadata. Rebuilding them is cheap and
         // drops pages that are no longer near the current position.
-        while let Some(job) = queue.jobs.pop_front() {
-            self.in_flight.remove(&job.page);
+        for page in queue.jobs.drain(..) {
+            self.in_flight.remove(&page);
         }
-        for (page, entry, name) in jobs {
-            if self.in_flight.contains(&page) {
-                continue;
+        for page in jobs {
+            if self.in_flight.insert(page) {
+                debug_log::log(format_args!("request: page={}", page.saturating_add(1)));
+                queue.jobs.push_back(page);
             }
-            debug_log::log(format_args!("request: page={} entry={}", page + 1, entry));
-            self.in_flight.insert(page);
-            queue.jobs.push_back(Job { page, entry, name });
         }
         drop(queue);
         self.shared.ready.notify_one();
@@ -214,8 +200,8 @@ impl Prefetch {
     /// Drops queued jobs that have not started yet. Running jobs cannot be cancelled.
     pub fn clear_pending(&mut self) {
         let mut queue = self.shared.queue.lock().unwrap();
-        while let Some(job) = queue.jobs.pop_front() {
-            self.in_flight.remove(&job.page);
+        for page in queue.jobs.drain(..) {
+            self.in_flight.remove(&page);
         }
     }
 }
@@ -255,7 +241,7 @@ impl Prefetch {
             .unwrap()
             .jobs
             .iter()
-            .map(|job| job.page)
+            .copied()
             .collect()
     }
 }
@@ -267,5 +253,23 @@ fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
         message.clone()
     } else {
         "unknown panic".to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Prefetch;
+
+    #[test]
+    fn replacing_pending_jobs_keeps_the_taken_batch_in_flight() {
+        let mut prefetch = Prefetch::idle();
+        prefetch.set_jobs(vec![3, 2, 1]);
+
+        let batch = prefetch.shared.queue.lock().unwrap().take_batch(2);
+        assert_eq!(batch, [3, 2]);
+
+        prefetch.set_jobs(vec![3, 4, 2, 4, 5]);
+        assert_eq!(prefetch.queued_pages(), [4, 5]);
+        assert!(!prefetch.in_flight.contains(&1));
     }
 }
