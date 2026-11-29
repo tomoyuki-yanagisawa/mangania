@@ -52,7 +52,7 @@ ZIP 内の漫画画像を高速に読むための、小さなネイティブビ�
 | `platform/windows/` | Windows 固有の Win32 / COM 処理（メニューバー、アイコン、アクティブ化クリックの破棄、ショートカット） |
 | `platform/macos/` | macOS 固有の AppKit 処理（システムメニューバー） |
 | `config.rs` | 一般設定の TOML 読み書き |
-| `export.rs` | 表示中ページの保存、ファイル名テンプレート |
+| `export/` | ページ保存の共通処理（元画像のコピー）、ファイル名テンプレート、安全なファイル名 |
 | `headless.rs` | GUI なしの `--list` / `--check` / `--render-page` |
 
 ### データフロー
