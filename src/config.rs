@@ -7,7 +7,6 @@ use crate::export::DEFAULT_EXPORT_NAME;
 use crate::storage::atomic_write::atomic_write;
 
 pub const DEFAULT_PREFETCH: usize = 2;
-pub const DEFAULT_CACHE_PAGES: usize = 8;
 pub const DEFAULT_CACHE_MB: usize = 256;
 pub const DEFAULT_DECODE_BATCH_SIZE: usize = 2;
 const MAX_DECODE_BATCH_SIZE: usize = 8;
@@ -94,7 +93,6 @@ pub struct Config {
     pub export_dir: Option<PathBuf>,
     pub export_name: String,
     pub prefetch: usize,
-    pub cache_pages: usize,
     pub cache_mb: usize,
     /// Number of pages decoded in parallel. `0` decodes one page at a time.
     pub decode_batch_size: usize,
@@ -112,7 +110,6 @@ impl Default for Config {
             export_dir: None,
             export_name: DEFAULT_EXPORT_NAME.to_string(),
             prefetch: DEFAULT_PREFETCH,
-            cache_pages: DEFAULT_CACHE_PAGES,
             cache_mb: DEFAULT_CACHE_MB,
             decode_batch_size: DEFAULT_DECODE_BATCH_SIZE,
             scale_filter: ScaleFilter::default(),
@@ -184,7 +181,6 @@ impl Config {
             "# export_dir: 省略時は OS のピクチャフォルダ/MangaNia\n",
             "# export_name: {book}, {page}, {page:03}, {name} が使えます\n",
             "# prefetch: 先読みする段数（単ページ表示はページ数、見開き・混合表示は2ページ単位）\n",
-            "# cache_pages: メモリに保持するページ数。0 は無制限\n",
             "# cache_mb: メモリキャッシュ上限（MiB）。0 は無制限\n",
             "# decode_batch_size: 並列デコードするページ数。0 は1ページずつ\n",
             "# scale_filter: nearest / triangle / hamming / catmull_rom / mitchell / gaussian / lanczos3\n",
@@ -209,15 +205,6 @@ impl Config {
                     .unwrap_or_else(|| PathBuf::from("."))
                     .join("MangaNia")
             })
-    }
-
-    /// Number of display images the cache can hold. Each page has one.
-    pub fn cache_entries(&self) -> usize {
-        if self.cache_pages == 0 {
-            usize::MAX
-        } else {
-            self.cache_pages
-        }
     }
 
     pub fn cache_bytes(&self) -> usize {

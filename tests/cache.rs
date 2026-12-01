@@ -13,7 +13,7 @@ fn insert(cache: &mut PageCache, page: usize, size: u32, current: usize, step: u
 
 #[test]
 fn evicts_far_past_before_far_future() {
-    let mut cache = PageCache::new(2, usize::MAX);
+    let mut cache = PageCache::new(128);
     assert!(insert(&mut cache, 0, 4, 5, 1));
     assert!(insert(&mut cache, 8, 4, 5, 1));
     assert!(insert(&mut cache, 9, 4, 5, 1));
@@ -25,7 +25,7 @@ fn evicts_far_past_before_far_future() {
 
 #[test]
 fn keeps_one_step_neighbours_over_the_limit() {
-    let mut cache = PageCache::new(1, usize::MAX);
+    let mut cache = PageCache::new(64);
     assert!(insert(&mut cache, 4, 4, 5, 1));
     assert!(insert(&mut cache, 5, 4, 5, 1));
     assert!(insert(&mut cache, 6, 4, 5, 1));
@@ -38,7 +38,7 @@ fn keeps_one_step_neighbours_over_the_limit() {
 
 #[test]
 fn evicts_far_future_before_one_step_back() {
-    let mut cache = PageCache::new(2, usize::MAX);
+    let mut cache = PageCache::new(128);
     assert!(insert(&mut cache, 4, 4, 5, 1));
     assert!(insert(&mut cache, 6, 4, 5, 1));
     assert!(!insert(&mut cache, 9, 4, 5, 1));
@@ -50,7 +50,7 @@ fn evicts_far_future_before_one_step_back() {
 
 #[test]
 fn evicts_the_farthest_future_first() {
-    let mut cache = PageCache::new(2, usize::MAX);
+    let mut cache = PageCache::new(128);
     assert!(insert(&mut cache, 6, 4, 5, 1));
     assert!(insert(&mut cache, 7, 4, 5, 1));
     assert!(!insert(&mut cache, 8, 4, 5, 1));
@@ -62,7 +62,7 @@ fn evicts_the_farthest_future_first() {
 
 #[test]
 fn spread_protects_one_display_in_each_direction() {
-    let mut cache = PageCache::new(1, usize::MAX);
+    let mut cache = PageCache::new(64);
     for page in 8..=13 {
         assert!(insert(&mut cache, page, 4, 10, 2));
     }
@@ -72,7 +72,7 @@ fn spread_protects_one_display_in_each_direction() {
 
 #[test]
 fn replaces_a_page_without_growing_the_entry_count() {
-    let mut cache = PageCache::new(4, usize::MAX);
+    let mut cache = PageCache::new(usize::MAX);
     assert!(cache.insert(1, image(4, 4), 0, 1));
     assert_eq!(cache.used_bytes(), 64);
 
@@ -84,8 +84,8 @@ fn replaces_a_page_without_growing_the_entry_count() {
 }
 
 #[test]
-fn keeps_visible_pages_over_the_entry_limit() {
-    let mut cache = PageCache::new(1, usize::MAX);
+fn keeps_visible_pages_over_the_byte_limit() {
+    let mut cache = PageCache::new(64);
     assert!(insert(&mut cache, 0, 4, 0, 1));
     assert!(insert(&mut cache, 1, 4, 0, 1));
 
@@ -96,7 +96,7 @@ fn keeps_visible_pages_over_the_entry_limit() {
 
 #[test]
 fn drops_oversized_prefetch_but_keeps_oversized_visible_page() {
-    let mut cache = PageCache::new(10, 64);
+    let mut cache = PageCache::new(64);
     assert!(insert(&mut cache, 0, 4, 0, 1));
     assert!(!insert(&mut cache, 10, 8, 0, 1));
 
@@ -109,7 +109,7 @@ fn drops_oversized_prefetch_but_keeps_oversized_visible_page() {
 
 #[test]
 fn keeps_both_visible_pages_over_byte_limit() {
-    let mut cache = PageCache::new(10, 64);
+    let mut cache = PageCache::new(64);
     assert!(insert(&mut cache, 0, 4, 0, 1));
     assert!(insert(&mut cache, 1, 4, 0, 1));
 
@@ -120,7 +120,7 @@ fn keeps_both_visible_pages_over_byte_limit() {
 
 #[test]
 fn clears_all_entries() {
-    let mut cache = PageCache::new(10, usize::MAX);
+    let mut cache = PageCache::new(usize::MAX);
     insert(&mut cache, 0, 4, 0, 1);
 
     cache.clear();

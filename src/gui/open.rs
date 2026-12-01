@@ -6,7 +6,7 @@ use crate::archive::open::Entry;
 use crate::debug_log;
 use crate::export;
 use crate::render::prefetch::Prefetch;
-use crate::render::viewer::{CacheLimits, Viewer};
+use crate::render::viewer::Viewer;
 use crate::storage::disk_cache::DiskCache;
 
 use super::{App, event::UserEvent};
@@ -51,10 +51,7 @@ impl App {
                 let pages: Arc<[Page]> = std::mem::take(&mut archive.pages).into();
                 let proxy = self.proxy.clone();
                 let cache = DiskCache::default();
-                let cache_limits = CacheLimits {
-                    entries: self.config.cache_entries(),
-                    bytes: self.config.cache_bytes(),
-                };
+                let cache_bytes = self.config.cache_bytes();
                 let decode_batch_size = self.config.effective_decode_batch_size();
                 let prefetch = Prefetch::start(
                     archive,
@@ -68,7 +65,7 @@ impl App {
                     pages,
                     prefetch,
                     self.depth,
-                    cache_limits,
+                    cache_bytes,
                     self.viewport(),
                 ));
                 self.viewer_generation = self.viewer_generation.wrapping_add(1);

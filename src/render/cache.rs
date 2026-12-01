@@ -11,16 +11,14 @@ use crate::debug_log;
 /// changes, and the cache is cleared at that point. Entries are therefore
 /// keyed by page only. Full decoded pages are never stored here.
 pub struct PageCache {
-    max_entries: usize,
     max_bytes: usize,
     used_bytes: usize,
     entries: HashMap<usize, Arc<RgbaImage>>,
 }
 
 impl PageCache {
-    pub fn new(max_entries: usize, max_bytes: usize) -> Self {
+    pub fn new(max_bytes: usize) -> Self {
         Self {
-            max_entries,
             max_bytes,
             used_bytes: 0,
             entries: HashMap::new(),
@@ -58,9 +56,7 @@ impl PageCache {
         }
         self.used_bytes += bytes;
 
-        while (self.entries.len() > self.max_entries || self.used_bytes > self.max_bytes)
-            && self.entries.len() > 1
-        {
+        while self.used_bytes > self.max_bytes && self.entries.len() > 1 {
             let Some(oldest) = self.eviction_candidate(current, step) else {
                 break;
             };
@@ -152,7 +148,7 @@ mod tests {
 
     #[test]
     fn evicts_far_past_before_far_future() {
-        let mut cache = PageCache::new(2, 1000);
+        let mut cache = PageCache::new(8);
         cache.insert(0, image(), 5, 1);
         cache.insert(8, image(), 5, 1);
         cache.insert(9, image(), 5, 1);
@@ -164,7 +160,7 @@ mod tests {
 
     #[test]
     fn evicts_the_farthest_future_first() {
-        let mut cache = PageCache::new(2, 1000);
+        let mut cache = PageCache::new(8);
         cache.insert(6, image(), 5, 1);
         cache.insert(7, image(), 5, 1);
         cache.insert(8, image(), 5, 1);
@@ -176,7 +172,7 @@ mod tests {
 
     #[test]
     fn one_step_back_and_forward_may_exceed_the_limits() {
-        let mut cache = PageCache::new(1, 1000);
+        let mut cache = PageCache::new(4);
         for page in 4..=6 {
             assert!(cache.insert(page, image(), 5, 1));
         }

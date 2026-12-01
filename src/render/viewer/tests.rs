@@ -4,8 +4,8 @@ use std::sync::Arc;
 use image::RgbaImage;
 
 use super::{
-    CacheLimits, Frame, Orientation, Prefetch, Viewer, Viewport, display_size, frame_for,
-    layout_for, prefetch_targets, step_mixed,
+    Frame, Orientation, Prefetch, Viewer, Viewport, display_size, frame_for, layout_for,
+    prefetch_targets, step_mixed,
 };
 use crate::archive::Page;
 use crate::config::{DisplayMode, ScaleFilter};
@@ -27,10 +27,7 @@ fn test_viewer_scaled(mode: DisplayMode, pages: usize, allow_upscale: bool) -> V
         pages,
         Prefetch::idle(),
         1,
-        CacheLimits {
-            entries: 8,
-            bytes: usize::MAX,
-        },
+        usize::MAX,
         Viewport::new(1200, 900, ScaleFilter::Triangle, mode, allow_upscale),
     )
 }

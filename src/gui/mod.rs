@@ -25,7 +25,7 @@ use crate::gui::input::bindings::{KeyBindings, MouseBindings};
 use crate::gui::input::click::ClickTracker;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 use crate::gui::platform::MenuBar;
-use crate::render::viewer::{CacheLimits, Viewer};
+use crate::render::viewer::Viewer;
 
 use self::{event::UserEvent, window::Window};
 
@@ -75,10 +75,9 @@ impl App {
             }
         }
         debug_log::log(format_args!(
-            "config: mode={} prefetch={} cache_pages={} cache_mb={} decode_batch_size={} scale_filter={} allow_upscale={} debug={}",
+            "config: mode={} prefetch={} cache_mb={} decode_batch_size={} scale_filter={} allow_upscale={} debug={}",
             config.mode.as_str(),
             config.prefetch,
-            config.cache_pages,
             config.cache_mb,
             config.decode_batch_size,
             config.scale_filter.as_str(),
@@ -91,14 +90,7 @@ impl App {
             "decode batch size: {}",
             config.effective_decode_batch_size()
         ));
-        let cache_limits = CacheLimits {
-            entries: config.cache_entries(),
-            bytes: config.cache_bytes(),
-        };
-        debug_log::log(format_args!(
-            "memory cache: entries={} bytes={}",
-            cache_limits.entries, cache_limits.bytes
-        ));
+        debug_log::log(format_args!("memory cache: bytes={}", config.cache_bytes()));
         let keys = KeyBindings::load();
         let mouse = MouseBindings::load();
         Self {
