@@ -5,7 +5,7 @@ use crate::config::DisplayMode;
 use {
     crate::config::ScaleFilter,
     crate::debug_log,
-    crate::platform::{MenuCommand, MenuState},
+    crate::gui::platform::{MenuCommand, MenuState},
     crate::storage::disk_cache::DiskCache,
     winit::event_loop::ActiveEventLoop,
 };

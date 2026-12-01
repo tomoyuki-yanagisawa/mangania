@@ -47,13 +47,13 @@ ZIP 内の漫画画像を高速に読むための、小さなネイティブビ�
 | `render/cache.rs` | 表示サイズ画像の上限付きキャッシュ（前後1表示を保護して破棄） |
 | `render/prefetch.rs` | デコードスレッド、現在位置順のジョブ、通知 |
 | `render/image.rs` | フィット・ページ配置・縮小・0RGB バッファへの描画 |
-| `input/click.rs` | シングル / ダブルクリックの判定と保留状態 |
+| `gui/input/click.rs` | シングル / ダブルクリックの判定と保留状態 |
 | `navigation.rs` | ページ移動の純粋関数 |
-| `input/bindings/` | アクション定義、キー・マウス割り当ての TOML 読み書き |
+| `gui/input/bindings/` | アクション定義、キー・マウス割り当ての TOML 読み書き |
 | `storage/disk_cache.rs` | ZIP エントリのディスクキャッシュ（キー、原子書き込み、手動削除） |
-| `platform/menu.rs` | ネイティブメニュー共通のコマンド、ラベル、ナビゲーション項目、チェック状態 |
-| `platform/windows/` | Windows 固有の Win32 処理（メニューバー、アイコン、アクティブ化クリックの破棄） |
-| `platform/macos/` | macOS 固有の AppKit 処理（システムメニューバー） |
+| `gui/platform/menu.rs` | ネイティブメニュー共通のコマンド、ラベル、ナビゲーション項目、チェック状態 |
+| `gui/platform/windows/` | Windows 固有の Win32 処理（メニューバー、アイコン、アクティブ化クリックの破棄） |
+| `gui/platform/macos/` | macOS 固有の AppKit 処理（システムメニューバー） |
 | `config.rs` | 一般設定の TOML 読み書き |
 | `export/` | ページ保存の共通処理（元画像のコピー）、ファイル名テンプレート、安全なファイル名 |
 
@@ -193,6 +193,7 @@ GUI を開かずに確認・書き出しができます。CLI は `mangania-cli`
 - `mangania-cli render ARCHIVE --page N --out FILE`: 指定ページをデコードし、画像として保存
 - `mangania-cli --help`: 使い方
 - GUI の `mangania` は書庫パスと `--prefetch N` だけを受け付けます。`--prefetch` は `config.toml` の `prefetch` を上書きします（単ページ表示ではページ数、見開き・混合表示では2ページ単位）。
+- GUI 依存（winit / softbuffer / objc2）は `gui` feature（既定で有効）にまとめています。`cargo build --no-default-features --bin mangania-cli` で GUI 依存なしの CLI をビルドでき、CI でも `--no-default-features` のテストと Windows のコンパイル確認を行います。
 
 ## 13. テスト
 

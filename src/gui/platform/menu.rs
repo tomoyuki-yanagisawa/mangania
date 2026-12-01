@@ -1,7 +1,7 @@
 //! Menu commands, labels, and check states shared by the native menus.
 
 use crate::config::{DisplayMode, ScaleFilter};
-use crate::input::bindings::Action;
+use crate::gui::input::bindings::Action;
 
 /// Text shared by the Windows and macOS menu bars.
 ///
@@ -106,7 +106,7 @@ pub(crate) struct MenuState {
 mod tests {
     use super::{MenuCommand, MenuState, NAVIGATION_ITEMS, action_for_mode, labels};
     use crate::config::{DisplayMode, ScaleFilter};
-    use crate::input::bindings::Action;
+    use crate::gui::input::bindings::Action;
 
     #[test]
     fn ids_round_trip() {

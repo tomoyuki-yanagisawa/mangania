@@ -15,7 +15,7 @@
 
 **影響**: メニューは Windows / macOS のみ。Linux はキーバインドでの操作になる。UI 部品は自前で最小限にする。
 
-**更新 (ADR-026)**: `muda` は削除し、メニューは Windows の Win32 と macOS の AppKit を `src/platform/` で直接扱う。共通部分は `MenuCommand` / `MenuState` だけにした。
+**更新 (ADR-026)**: `muda` は削除し、メニューは Windows の Win32 と macOS の AppKit を `src/gui/platform/` で直接扱う。共通部分は `MenuCommand` / `MenuState` だけにした。
 
 ## ADR-002: ZIP は zip crate で直接読む
 
@@ -237,7 +237,7 @@
 
 **更新**: メニューコマンド、ラベル、ナビゲーション項目は `src/menu.rs` に集約し、`platform/menu.rs` は廃止した。
 
-**現在**: 共通メニューの定義は OS 別実装と同じ `src/platform/` 配下の `menu.rs` に置く。
+**現在**: 共通メニューの定義は OS 別実装と同じ `src/gui/platform/` 配下の `menu.rs` に置く。
 
 ## ADR-027: 画像フォルダは直下の画像だけを直接読む
 
