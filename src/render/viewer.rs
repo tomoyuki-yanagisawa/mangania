@@ -44,13 +44,6 @@ impl Viewport {
     }
 }
 
-/// Memory cache limits. Whichever is reached first evicts entries.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct CacheLimits {
-    pub(crate) entries: usize,
-    pub(crate) bytes: usize,
-}
-
 /// The frame to draw for the current position.
 ///
 /// The variants make an accidental blank left cell impossible: a spread is
@@ -165,7 +158,7 @@ impl Viewer {
         pages: Arc<[Page]>,
         prefetch: Prefetch,
         depth: usize,
-        cache_limits: CacheLimits,
+        cache_bytes: usize,
         viewport: Viewport,
     ) -> Self {
         let states = vec![PageState::default(); pages.len()];
@@ -174,7 +167,7 @@ impl Viewer {
             pages,
             current: 0,
             prefetch,
-            cache: PageCache::new(cache_limits.entries, cache_limits.bytes),
+            cache: PageCache::new(cache_bytes),
             states,
             depth,
             viewport,

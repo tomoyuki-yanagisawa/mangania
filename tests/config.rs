@@ -1,8 +1,7 @@
 use std::path::PathBuf;
 
 use mangania::config::{
-    Config, DEFAULT_CACHE_MB, DEFAULT_CACHE_PAGES, DEFAULT_DECODE_BATCH_SIZE, DEFAULT_PREFETCH,
-    DisplayMode, ScaleFilter,
+    Config, DEFAULT_CACHE_MB, DEFAULT_DECODE_BATCH_SIZE, DEFAULT_PREFETCH, DisplayMode, ScaleFilter,
 };
 
 #[test]
@@ -22,18 +21,16 @@ fn parses_all_config_fields() {
     assert_eq!(Config::parse("").mode, DisplayMode::Single);
 
     let config = Config::parse(
-        "mode = \"mixed\"\nexport_dir = \"/tmp/mangania-out\"\nexport_name = \"{book}_{page:03}\"\nprefetch = 4\ncache_pages = 6\ncache_mb = 64\ndecode_batch_size = 3\nscale_filter = \"lanczos3\"\ndebug = true\n",
+        "mode = \"mixed\"\nexport_dir = \"/tmp/mangania-out\"\nexport_name = \"{book}_{page:03}\"\nprefetch = 4\ncache_mb = 64\ndecode_batch_size = 3\nscale_filter = \"lanczos3\"\ndebug = true\n",
     );
     assert_eq!(config.mode, DisplayMode::Mixed);
     assert_eq!(config.export_dir, Some(PathBuf::from("/tmp/mangania-out")));
     assert_eq!(config.export_name, "{book}_{page:03}");
     assert_eq!(config.prefetch, 4);
-    assert_eq!(config.cache_pages, 6);
     assert_eq!(config.cache_mb, 64);
     assert_eq!(config.decode_batch_size, 3);
     assert_eq!(config.scale_filter, ScaleFilter::Lanczos3);
     assert!(config.debug);
-    assert_eq!(config.cache_entries(), 6);
     assert_eq!(config.cache_bytes(), 64 * 1024 * 1024);
 }
 
@@ -42,8 +39,6 @@ fn uses_defaults_for_prefetch_and_cache() {
     let config = Config::default();
     assert_eq!(config.mode, DisplayMode::Single);
     assert_eq!(config.prefetch, DEFAULT_PREFETCH);
-    assert_eq!(config.cache_pages, DEFAULT_CACHE_PAGES);
-    assert_eq!(config.cache_entries(), DEFAULT_CACHE_PAGES);
     assert_eq!(config.cache_mb, DEFAULT_CACHE_MB);
     assert_eq!(config.cache_bytes(), DEFAULT_CACHE_MB * 1024 * 1024);
     assert_eq!(config.decode_batch_size, DEFAULT_DECODE_BATCH_SIZE);
@@ -51,12 +46,10 @@ fn uses_defaults_for_prefetch_and_cache() {
     assert!(config.effective_decode_batch_size() <= DEFAULT_DECODE_BATCH_SIZE);
     let empty = Config::parse("");
     assert_eq!(empty.prefetch, DEFAULT_PREFETCH);
-    assert_eq!(empty.cache_pages, DEFAULT_CACHE_PAGES);
     assert_eq!(empty.cache_mb, DEFAULT_CACHE_MB);
     assert_eq!(empty.decode_batch_size, DEFAULT_DECODE_BATCH_SIZE);
 
-    let no_cache = Config::parse("cache_pages = 0\ncache_mb = 0\n");
-    assert_eq!(no_cache.cache_entries(), usize::MAX);
+    let no_cache = Config::parse("cache_mb = 0\n");
     assert_eq!(no_cache.cache_bytes(), usize::MAX);
 
     let serial = Config::parse("decode_batch_size = 0\n");
@@ -131,7 +124,6 @@ fn writes_default_config_on_first_load() {
     assert_eq!(config, Config::default());
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains("prefetch = 2"));
-    assert!(text.contains("cache_pages = 8"));
     assert!(text.contains("cache_mb = 256"));
     assert!(text.contains("decode_batch_size = 2"));
     assert!(text.contains("# decode_batch_size"));
@@ -164,7 +156,6 @@ fn round_trips_config_file() {
         export_dir: Some(PathBuf::from("/tmp/mangania-out")),
         export_name: "{book}_{page:03}_{name}".to_string(),
         prefetch: 4,
-        cache_pages: 6,
         cache_mb: 64,
         decode_batch_size: 4,
         scale_filter: ScaleFilter::Gaussian,
