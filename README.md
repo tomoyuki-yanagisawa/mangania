@@ -349,7 +349,8 @@ src/
 ├── archive/
 │   ├── mod.rs   # ZIP / ディレクトリの索引・自然順・読み出し、ZIP エントリのストリーム展開
 │   ├── adjacent.rs # 次・前のアーカイブや画像フォルダの探索
-│   └── open.rs  # 形式判定・エントリ
+│   ├── open.rs  # 形式判定・エントリ
+│   └── shortcut.rs # .lnk の COM 解決
 ├── render/
 │   ├── mod.rs
 │   ├── cache.rs # 表示サイズ画像の上限付きキャッシュ（前後1表示を保護して破棄）
@@ -364,8 +365,8 @@ src/
 │   │   ├── mod.rs   # アクション、共通の設定読み込み
 │   │   ├── key.rs   # キー割り当て
 │   │   └── mouse.rs # マウス割り当て
-│   ├── click.rs # クリック・ダブルクリック判定
-│   └── navigation.rs # ページ移動の純粋関数
+│   └── click.rs # クリック・ダブルクリック判定
+├── navigation.rs # ページ移動の純粋関数
 ├── storage/
 │   ├── mod.rs
 │   └── disk_cache.rs # ZIP の展開済みページのディスクキャッシュ（手動削除）
@@ -373,8 +374,7 @@ src/
 │   ├── menu.rs # ネイティブメニュー共通のコマンド、ラベル、チェック状態
 │   ├── windows/
 │   │   ├── icon.rs     # タイトルバー / タスクバーのアイコン（build.rs 生成）
-│   │   ├── menu_bar.rs # Win32 メニューバー、WM_COMMAND / アクティブ化クリック
-│   │   └── shortcut.rs # .lnk の COM 解決
+│   │   └── menu_bar.rs # Win32 メニューバー、WM_COMMAND / アクティブ化クリック
 │   └── macos/
 │       └── menu_bar.rs # AppKit のシステムメニューバー
 ├── config.rs    # TOML設定（表示・保存・縮小フィルタ・拡大可否の永続化）

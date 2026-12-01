@@ -41,17 +41,18 @@ ZIP 内の漫画画像を高速に読むための、小さなネイティブビ�
 | `archive/mod.rs` | ZIP / ディレクトリの索引、自然順、安全なページ読み出し |
 | `archive/open.rs` | 形式判定、アプリ共通のエントリ API |
 | `archive/adjacent.rs` | 同じ種類の前後のアーカイブ / 画像フォルダを探索 |
+| `archive/shortcut.rs` | Windows ショートカット（.lnk）の解決 |
 | `render/decode.rs` | JPEG / PNG / WebP / BMP のデコード（メモリ・ファイル・ページ） |
 | `render/viewer.rs` | 現在ページ、ページ一覧、表示サイズキャッシュ、先読み要求 |
 | `render/cache.rs` | 表示サイズ画像の上限付きキャッシュ（前後1表示を保護して破棄） |
 | `render/prefetch.rs` | デコードスレッド、現在位置順のジョブ、通知 |
 | `render/image.rs` | フィット・ページ配置・縮小・0RGB バッファへの描画 |
 | `input/click.rs` | シングル / ダブルクリックの判定と保留状態 |
-| `input/navigation.rs` | ページ移動の純粋関数 |
+| `navigation.rs` | ページ移動の純粋関数 |
 | `input/bindings/` | アクション定義、キー・マウス割り当ての TOML 読み書き |
 | `storage/disk_cache.rs` | ZIP エントリのディスクキャッシュ（キー、原子書き込み、手動削除） |
 | `platform/menu.rs` | ネイティブメニュー共通のコマンド、ラベル、ナビゲーション項目、チェック状態 |
-| `platform/windows/` | Windows 固有の Win32 / COM 処理（メニューバー、アイコン、アクティブ化クリックの破棄、ショートカット） |
+| `platform/windows/` | Windows 固有の Win32 処理（メニューバー、アイコン、アクティブ化クリックの破棄） |
 | `platform/macos/` | macOS 固有の AppKit 処理（システムメニューバー） |
 | `config.rs` | 一般設定の TOML 読み書き |
 | `export/` | ページ保存の共通処理（元画像のコピー）、ファイル名テンプレート、安全なファイル名 |

@@ -5,6 +5,7 @@ pub(crate) mod debug_log;
 pub mod export;
 pub mod gui;
 pub mod input;
+pub mod navigation;
 pub(crate) mod platform;
 pub mod render;
 pub mod storage;

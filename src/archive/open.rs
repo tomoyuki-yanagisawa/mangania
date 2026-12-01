@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 
 use crate::archive::{Archive, Page};
 use crate::debug_log;
-use crate::platform::resolve_shortcut;
+
+use super::shortcut::resolve as resolve_shortcut;
 
 /// Enough bytes to recognize every supported container signature.
 const PROBE_BYTES: usize = 1024;
