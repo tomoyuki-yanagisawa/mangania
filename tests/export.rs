@@ -1,10 +1,23 @@
 mod common;
 
+use std::path::{Path, PathBuf};
+
 use image::ImageFormat;
 use mangania::archive::open::Entry;
 use mangania::config::Config;
 use mangania::export;
 use mangania::storage::disk_cache::DiskCache;
+
+fn save_first(
+    cache: &DiskCache,
+    archive: &Path,
+    out_dir: &Path,
+    template: &str,
+) -> Result<PathBuf, String> {
+    let mut entry = Entry::open(archive)?;
+    let page = entry.page(0).cloned().ok_or("page out of range")?;
+    export::save_page(&mut entry, 0, &page, out_dir, template, cache)
+}
 
 #[test]
 fn expands_placeholders() {
@@ -33,14 +46,8 @@ fn saves_original_entry_bytes() {
     let image = common::png();
     let archive_path = common::temp_zip(&[("001.png", image.as_slice())]);
     let out_dir = archive_path.parent().unwrap().join("out");
-    let config = Config {
-        export_dir: Some(out_dir.clone()),
-        export_name: "{book}_{page:03}_{name}".to_string(),
-        ..Config::default()
-    };
-
     let cache = common::cache_for(&archive_path);
-    let output = export::save_current_page(&archive_path, 0, &config, &cache).unwrap();
+    let output = save_first(&cache, &archive_path, &out_dir, "{book}_{page:03}_{name}").unwrap();
 
     assert_eq!(output, out_dir.join("book_001_001.png"));
     assert_eq!(std::fs::read(&output).unwrap(), image);
@@ -52,14 +59,8 @@ fn saves_original_bmp_bytes_and_extension() {
     let image = common::encoded(ImageFormat::Bmp);
     let archive_path = common::temp_zip(&[("001.bmp", image.as_slice())]);
     let out_dir = archive_path.parent().unwrap().join("out");
-    let config = Config {
-        export_dir: Some(out_dir.clone()),
-        export_name: "{book}_{page:03}_{name}".to_string(),
-        ..Config::default()
-    };
-
     let cache = common::cache_for(&archive_path);
-    let output = export::save_current_page(&archive_path, 0, &config, &cache).unwrap();
+    let output = save_first(&cache, &archive_path, &out_dir, "{book}_{page:03}_{name}").unwrap();
 
     assert_eq!(output, out_dir.join("book_001_001.bmp"));
     assert_eq!(std::fs::read(&output).unwrap(), image);
@@ -74,14 +75,8 @@ fn saves_a_page_from_an_image_directory() {
     std::fs::create_dir(&archive_path).unwrap();
     std::fs::write(archive_path.join("001.png"), &image).unwrap();
     let out_dir = root.join("out");
-    let config = Config {
-        export_dir: Some(out_dir.clone()),
-        export_name: "{book}_{page:03}_{name}".to_string(),
-        ..Config::default()
-    };
-
     let cache = DiskCache::new(root.join("cache"));
-    let output = export::save_current_page(&archive_path, 0, &config, &cache).unwrap();
+    let output = save_first(&cache, &archive_path, &out_dir, "{book}_{page:03}_{name}").unwrap();
 
     assert_eq!(output, out_dir.join("book.v2_001_001.png"));
     assert_eq!(std::fs::read(&output).unwrap(), image);
@@ -101,12 +96,7 @@ fn rejects_export_to_the_original_image_or_a_hard_link() {
     let cache = DiskCache::new(root.join("cache"));
 
     for directory in [&root, &out_dir] {
-        let config = Config {
-            export_dir: Some(directory.clone()),
-            export_name: "{name}".to_string(),
-            ..Config::default()
-        };
-        let error = export::save_current_page(&root, 0, &config, &cache).unwrap_err();
+        let error = save_first(&cache, &root, directory, "{name}").unwrap_err();
         assert!(error.contains("the same file"), "{error}");
         assert_eq!(std::fs::read(&source).unwrap(), image);
         assert_eq!(std::fs::read(&alias).unwrap(), image);
@@ -141,16 +131,10 @@ fn saves_sorted_page_with_matching_name_and_bytes() {
         ("2.png", b"two"),
     ]);
     let out_dir = archive_path.parent().unwrap().join("out");
-    let config = Config {
-        export_dir: Some(out_dir.clone()),
-        export_name: "{page}_{name}".to_string(),
-        ..Config::default()
-    };
-
     let cache = common::cache_for(&archive_path);
     std::fs::create_dir(&out_dir).unwrap();
     std::fs::write(out_dir.join("1_2.png"), b"old output").unwrap();
-    let output = export::save_current_page(&archive_path, 0, &config, &cache).unwrap();
+    let output = save_first(&cache, &archive_path, &out_dir, "{page}_{name}").unwrap();
     assert_eq!(output, out_dir.join("1_2.png"));
     assert_eq!(std::fs::read(output).unwrap(), b"two");
     common::cleanup(&archive_path);

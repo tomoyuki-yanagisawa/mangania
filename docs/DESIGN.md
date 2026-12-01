@@ -32,7 +32,7 @@ ZIP 内の漫画画像を高速に読むための、小さなネイティブビ�
 | --- | --- |
 | `main.rs` | GUI の入口（`mangania`） |
 | `bin/mangania-cli.rs` | CLI の入口（`mangania-cli`） |
-| `cli/` | サブコマンドの解析と実行（list / check / export / render） |
+| `cli/` | サブコマンドの解析と実行（list / check / export） |
 | `gui/` | winit イベントループ、App 状態、描画、入力、ファイル操作、ウィンドウ操作 |
 | `gui/args.rs` | GUI の引数（書庫パスと先読み数） |
 | `gui/commands.rs` | 表示設定、全画面切替、メニュー操作 |
@@ -186,18 +186,17 @@ GUI を開かずに確認・書き出しができます。CLI は `mangania-cli`
 - `mangania-cli list ARCHIVE`: 自然順のページ一覧を表示
 - `mangania-cli check ARCHIVE`: 全ページをデコードしてエラーを報告
 - `mangania-cli export ARCHIVE --out DIR`: 元画像バイト列を表示順に書き出す
-  - `--pages N|N-M|N-`: 1始まりの範囲。省略時は全ページ
+  - `--pages N|N-M`: 1始まりの範囲。省略時は全ページ
   - `--name TEMPLATE`: 出力名。省略時は GUI と同じ `{book}_{page:03}`
   - `--force`: 既存ファイルを上書きする。省略時はスキップ
   - 同じ実行内で出力名が重複する場合は、書き込み前にエラーにする
-- `mangania-cli render ARCHIVE --page N --out FILE`: 指定ページをデコードし、画像として保存
 - `mangania-cli --help`: 使い方
 - GUI の `mangania` は書庫パスと `--prefetch N` だけを受け付けます。`--prefetch` は `config.toml` の `prefetch` を上書きします（単ページ表示ではページ数、見開き・混合表示では2ページ単位）。
 - GUI 依存（winit / softbuffer / objc2）は `gui` feature（既定で有効）にまとめています。`cargo build --no-default-features --bin mangania-cli` で GUI 依存なしの CLI をビルドでき、CI でも `--no-default-features` のテストと Windows のコンパイル確認を行います。
 
 ## 13. テスト
 
-- `cargo test` で自然順、パス除外、画像デコード、単ページ・見開き・混合表示の描画、CLI サブコマンドの解析、`check` / `render`、元画像の一括書き出し（範囲・上書き防止・名前の重複検出）、表示サイズキャッシュの上限と前後1表示の保護、ディスクキャッシュのヒット・再展開・アーカイブ変更時の無効化・破損ファイルの削除・作成失敗時のエラー、ナビゲーション、先読み、設定 TOML（表示モード・縮小フィルタ・拡大可否・並列デコード数・ディスクキャッシュ含む）、ページ保存、キー・マウス割り当て、クリック判定、形式判定、画像フォルダの直下のみの読み込みと除外、`.lnk` のエラーを検証します。
+- `cargo test` で自然順、パス除外、画像デコード、単ページ・見開き・混合表示の描画、CLI サブコマンドの解析、`check`、元画像の一括書き出し（範囲・上書き防止・名前の重複検出）、表示サイズキャッシュの上限と前後1表示の保護、ディスクキャッシュのヒット・再展開・アーカイブ変更時の無効化・破損ファイルの削除・作成失敗時のエラー、ナビゲーション、先読み、設定 TOML（表示モード・縮小フィルタ・拡大可否・並列デコード数・ディスクキャッシュ含む）、ページ保存、キー・マウス割り当て、クリック判定、形式判定、画像フォルダの直下のみの読み込みと除外、`.lnk` のエラーを検証します。
 - `cargo clippy --all-targets` を品質ゲートにします。
 - GitHub Actions で Linux のテストと、Windows / macOS のコンパイル確認を実行します。OS 固有の実行テストは GUI テスト基盤の整備後に追加します。
 - GUI の見た目とマウス操作は手動確認です。

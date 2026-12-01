@@ -14,27 +14,6 @@ use crate::storage::disk_cache::DiskCache;
 
 pub use name::{DEFAULT_EXPORT_NAME, expand_name, sanitize_filename};
 
-pub fn save_current_page(
-    archive_path: &Path,
-    index: usize,
-    config: &Config,
-    cache: &DiskCache,
-) -> Result<PathBuf, String> {
-    let mut entry = Entry::open(archive_path)?;
-    let page = entry
-        .page(index)
-        .cloned()
-        .ok_or_else(|| "page out of range".to_string())?;
-    save_page(
-        &mut entry,
-        index,
-        &page,
-        &config.resolved_export_dir(),
-        template(config),
-        cache,
-    )
-}
-
 /// Saves a page from an earlier index. `index` is its original display index,
 /// used only to expand the export filename.
 pub fn save_viewed_page(

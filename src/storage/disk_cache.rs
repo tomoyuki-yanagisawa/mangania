@@ -1,14 +1,12 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::archive::{Archive, Page};
 use crate::debug_log;
+use crate::storage::atomic_write::create_temp;
 
 const TEMP_PREFIX: &str = ".mangania-tmp-";
-
-static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
 
 /// Persistent cache for decompressed ZIP entries.
 ///
@@ -57,22 +55,22 @@ impl DiskCache {
     /// Returns the cached file for an archive entry, extracting it on a miss.
     fn source(&self, archive: &mut Archive, page: &Page) -> Result<PathBuf, String> {
         let entry = page.entry;
-        let info = archive.entry_info(entry)?;
+        let size = page.size;
         let id = archive.cache_id().ok_or("not a ZIP archive")?;
         let number = page.display_index + 1;
         let directory = self.directory.join(format!("{id:016x}"));
         let path = directory.join(format!("{number:06}.{}", extension(&page.name)));
 
-        if self.is_valid(&path, info.size)? {
+        if self.is_valid(&path, size)? {
             debug_log::log(format_args!(
                 "disk cache: hit entry={entry} bytes={} path={}",
-                info.size,
+                size,
                 path.display()
             ));
             return Ok(path);
         }
 
-        self.store(archive, entry, &path, info.size)?;
+        self.store(archive, entry, &path, size)?;
         Ok(path)
     }
 
@@ -120,7 +118,9 @@ impl DiskCache {
         let directory = path.parent().expect("cache file has an archive directory");
         fs::create_dir_all(directory)
             .map_err(|error| format!("create disk cache {}: {error}", directory.display()))?;
-        let (temp, mut file) = Self::create_temp(directory)?;
+        let (temp, mut file) = create_temp(directory, TEMP_PREFIX).map_err(|error| {
+            format!("create disk cache temp in {}: {error}", directory.display())
+        })?;
         let result = (|| -> Result<(), String> {
             let copied = archive
                 .write_index(entry, &mut file)
@@ -184,19 +184,6 @@ impl DiskCache {
                 self.directory.display()
             )),
         }
-    }
-
-    fn create_temp(directory: &Path) -> Result<(PathBuf, File), String> {
-        for _ in 0..16 {
-            let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-            let path = directory.join(format!("{TEMP_PREFIX}{}-{id}.tmp", std::process::id()));
-            match OpenOptions::new().write(true).create_new(true).open(&path) {
-                Ok(file) => return Ok((path, file)),
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                Err(error) => return Err(format!("create {}: {error}", path.display())),
-            }
-        }
-        Err("could not create a unique disk cache temp file".to_string())
     }
 }
 
