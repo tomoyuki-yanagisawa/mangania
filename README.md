@@ -42,6 +42,12 @@ cargo run --release --bin mangania-cli -- render path/to/book.zip --page 1 --out
 
 `export` の出力名は GUI と同じ `{book}_{page:03}` が既定です。`--name "{page}"` などで変更でき、既存ファイルは `--force` を付けたときだけ上書きします。
 
+CLI だけをビルドする場合は、GUI 依存を外せます。
+
+```sh
+cargo build --release --no-default-features --bin mangania-cli
+```
+
 GUI の `mangania` は Windows では GUI サブシステム、CLI の `mangania-cli` はコンソールサブシステムでビルドするため、ダブルクリックでコンソールウィンドウが開くことはありません。ウィンドウのタイトルバーとタスクバーには、`assets/icon.svg` からビルド時に生成したアプリアイコンを表示します（Windows のみ）。
 
 | 操作 | キー・マウス |
@@ -326,7 +332,7 @@ cargo +nightly build -Z build-std --target x86_64-win7-windows-msvc --release
 - 通常の `windows-x86_64` 版は Windows 10 以降向けです。Windows 7 ではこの手順か、Release の `windows7-x86_64` を使ってください。
 - MSVC ツールチェーンと、Windows 7 側の Universal CRT 更新が必要です。
 - `winit` は Windows 10 以降の DPI API を動的に読み込み、存在しない場合はフォールバックします。
-- ネイティブメニューは OS の API を `src/platform/` で直接使用しています（Windows は Win32、macOS は AppKit）。
+- ネイティブメニューは OS の API を `src/gui/platform/` で直接使用しています（Windows は Win32、macOS は AppKit）。
 - **Windows 7 実機での検証は未実施です。** クリーンな Win7 SP1 x64 環境での起動確認が残っています。
 
 ## 構成
@@ -343,9 +349,23 @@ src/
 │   ├── commands.rs # 表示設定、全画面、メニュー操作
 │   ├── draw.rs  # 描画、ビューポート、画像受信
 │   ├── event.rs # ワーカー・メニューから届くイベント
-│   ├── input.rs # ナビゲーション、クリック、キー
+│   ├── window_input.rs # ウィンドウイベントからアクションへ
 │   ├── open.rs  # アーカイブを開く、ページ保存
-│   └── window.rs # ウィンドウ、描画面、直前のフレーム
+│   ├── window.rs # ウィンドウ、描画面、直前のフレーム
+│   ├── input/
+│   │   ├── mod.rs
+│   │   ├── bindings/
+│   │   │   ├── mod.rs   # アクション、共通の設定読み込み
+│   │   │   ├── key.rs   # キー割り当て
+│   │   │   └── mouse.rs # マウス割り当て
+│   │   └── click.rs # クリック・ダブルクリック判定
+│   └── platform/
+│       ├── menu.rs # ネイティブメニュー共通のコマンド、ラベル、チェック状態
+│       ├── windows/
+│       │   ├── icon.rs     # タイトルバー / タスクバーのアイコン（build.rs 生成）
+│       │   └── menu_bar.rs # Win32 メニューバー、WM_COMMAND / アクティブ化クリック
+│       └── macos/
+│           └── menu_bar.rs # AppKit のシステムメニューバー
 ├── archive/
 │   ├── mod.rs   # ZIP / ディレクトリの索引・自然順・読み出し、ZIP エントリのストリーム展開
 │   ├── adjacent.rs # 次・前のアーカイブや画像フォルダの探索
@@ -359,24 +379,10 @@ src/
 │   ├── image.rs # フィット・ページ配置・縮小・0RGB 描画
 │   ├── viewer.rs # Viewer: ページ、現在位置、表示サイズキャッシュ、Prefetch要求
 │   └── viewer/tests.rs # Viewer の単体テスト
-├── input/
-│   ├── mod.rs
-│   ├── bindings/
-│   │   ├── mod.rs   # アクション、共通の設定読み込み
-│   │   ├── key.rs   # キー割り当て
-│   │   └── mouse.rs # マウス割り当て
-│   └── click.rs # クリック・ダブルクリック判定
 ├── navigation.rs # ページ移動の純粋関数
 ├── storage/
 │   ├── mod.rs
 │   └── disk_cache.rs # ZIP の展開済みページのディスクキャッシュ（手動削除）
-├── platform/
-│   ├── menu.rs # ネイティブメニュー共通のコマンド、ラベル、チェック状態
-│   ├── windows/
-│   │   ├── icon.rs     # タイトルバー / タスクバーのアイコン（build.rs 生成）
-│   │   └── menu_bar.rs # Win32 メニューバー、WM_COMMAND / アクティブ化クリック
-│   └── macos/
-│       └── menu_bar.rs # AppKit のシステムメニューバー
 ├── config.rs    # TOML設定（表示・保存・縮小フィルタ・拡大可否の永続化）
 ├── debug_log.rs # デバッグログ出力
 ├── cli/

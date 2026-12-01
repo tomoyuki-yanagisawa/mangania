@@ -3,9 +3,11 @@ pub mod args;
 mod commands;
 mod draw;
 pub(crate) mod event;
-mod input;
+pub mod input;
 mod open;
+mod platform;
 mod window;
+mod window_input;
 
 use std::error::Error;
 use std::path::PathBuf;
@@ -19,16 +21,16 @@ use winit::window::WindowId;
 
 use crate::config::Config;
 use crate::debug_log;
-use crate::input::bindings::{KeyBindings, MouseBindings};
-use crate::input::click::ClickTracker;
+use crate::gui::input::bindings::{KeyBindings, MouseBindings};
+use crate::gui::input::click::ClickTracker;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
-use crate::platform::MenuBar;
+use crate::gui::platform::MenuBar;
 use crate::render::viewer::{CacheLimits, Viewer};
 
 use self::{event::UserEvent, window::Window};
 
 pub fn run(path: Option<PathBuf>, prefetch: Option<usize>) -> Result<(), Box<dyn Error>> {
-    let event_loop = crate::platform::event_loop_builder().build()?;
+    let event_loop = crate::gui::platform::event_loop_builder().build()?;
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
     event_loop.run_app(&mut App::new(path, prefetch, proxy))?;

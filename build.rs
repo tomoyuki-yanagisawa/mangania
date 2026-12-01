@@ -21,6 +21,11 @@ fn main() {
         return;
     }
 
+    // The CLI-only build has no window, so it does not need an embedded icon.
+    if env::var_os("CARGO_FEATURE_GUI").is_none() {
+        return;
+    }
+
     let svg = fs::read_to_string("assets/icon.svg").expect("read assets/icon.svg");
     let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).expect("parse icon SVG");
     let source = tree.size();

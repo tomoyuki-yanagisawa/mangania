@@ -9,5 +9,5 @@ pub(crate) enum UserEvent {
         result: Result<std::path::PathBuf, String>,
     },
     #[cfg(any(target_os = "windows", target_os = "macos"))]
-    Menu(crate::platform::MenuCommand),
+    Menu(crate::gui::platform::MenuCommand),
 }
