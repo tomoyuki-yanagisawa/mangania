@@ -1,6 +1,8 @@
 pub mod adjacent;
 pub mod open;
 
+mod shortcut;
+
 use std::cmp::Ordering;
 use std::collections::hash_map::DefaultHasher;
 use std::fs::File;

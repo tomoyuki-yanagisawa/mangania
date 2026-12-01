@@ -8,7 +8,7 @@ use image::RgbaImage;
 use crate::archive::Page;
 use crate::config::{DisplayMode, ScaleFilter};
 use crate::debug_log;
-use crate::input::navigation;
+use crate::navigation;
 use crate::render::cache::PageCache;
 use crate::render::image::{fit, resized};
 use crate::render::prefetch::Prefetch;
