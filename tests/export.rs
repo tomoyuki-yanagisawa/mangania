@@ -116,6 +116,24 @@ fn rejects_export_to_the_original_image_or_a_hard_link() {
 }
 
 #[test]
+fn saves_several_pages_from_one_open_archive() {
+    let path = common::temp_zip(&[("2.png", b"two"), ("10.png", b"ten")]);
+    let out = path.parent().unwrap().join("out");
+    let cache = common::cache_for(&path);
+    let mut entry = Entry::open(&path).unwrap();
+    let pages: Vec<_> = entry.pages().to_vec();
+
+    let first = export::save_page(&mut entry, 0, &pages[0], &out, "{page:03}", &cache).unwrap();
+    let second = export::save_page(&mut entry, 1, &pages[1], &out, "{page:03}", &cache).unwrap();
+
+    assert_eq!(first, out.join("001.png"));
+    assert_eq!(second, out.join("002.png"));
+    assert_eq!(std::fs::read(first).unwrap(), b"two");
+    assert_eq!(std::fs::read(second).unwrap(), b"ten");
+    common::cleanup(&path);
+}
+
+#[test]
 fn saves_sorted_page_with_matching_name_and_bytes() {
     let archive_path = common::temp_zip(&[
         ("10.jpg", b"ten"),

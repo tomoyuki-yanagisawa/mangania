@@ -3,9 +3,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::export::DEFAULT_EXPORT_NAME;
 use crate::storage::atomic_write::atomic_write;
 
-pub const DEFAULT_EXPORT_NAME: &str = "{book}_{page:03}";
 pub const DEFAULT_PREFETCH: usize = 2;
 pub const DEFAULT_CACHE_PAGES: usize = 8;
 pub const DEFAULT_CACHE_MB: usize = 256;
