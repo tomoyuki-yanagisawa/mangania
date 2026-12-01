@@ -70,25 +70,6 @@ fn rejects_an_invalid_export_range() {
 }
 
 #[test]
-fn parses_render() {
-    let command = parse_args(&["render", "book.zip", "--page", "2", "--out", "out.png"]).unwrap();
-    assert_eq!(
-        command,
-        Command::Render {
-            path: PathBuf::from("book.zip"),
-            page: 2,
-            output: PathBuf::from("out.png"),
-        }
-    );
-}
-
-#[test]
-fn requires_render_page_and_output() {
-    assert!(parse_args(&["render", "book.zip", "--page", "2"]).is_err());
-    assert!(parse_args(&["render", "book.zip", "--out", "out.png"]).is_err());
-}
-
-#[test]
 fn rejects_a_bare_path() {
     assert!(parse_args(&["book.zip"]).is_err());
 }

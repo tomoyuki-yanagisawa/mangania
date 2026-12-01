@@ -37,12 +37,8 @@ pub struct Page {
     pub name: String,
     pub entry: usize,
     pub(crate) display_index: usize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct EntryInfo {
-    pub size: u64,
-    pub crc32: u32,
+    /// Decompressed size. Zero for pages that are read in place.
+    pub(crate) size: u64,
 }
 
 impl Archive {
@@ -85,6 +81,7 @@ impl Archive {
                 name: name.into_owned(),
                 entry,
                 display_index: 0,
+                size: 0,
             });
         }
 
@@ -97,7 +94,8 @@ impl Archive {
             let info = zip
                 .by_index_data(page.entry)
                 .map_err(|e| format!("entry {}: {e}", page.entry))?;
-            (page.entry, &page.name, info.size(), info.crc32()).hash(&mut hash);
+            page.size = info.size();
+            (page.entry, &page.name, page.size, info.crc32()).hash(&mut hash);
         }
         debug_log::log(format_args!(
             "archive: entries={} pages={}",
@@ -140,6 +138,7 @@ impl Archive {
                 name,
                 entry: 0,
                 display_index: 0,
+                size: 0,
             });
         }
         if pages.is_empty() {
@@ -177,23 +176,6 @@ impl Archive {
             Source::Zip { cache_id, .. } => Some(*cache_id),
             Source::Directory { .. } => None,
         }
-    }
-
-    /// Reads entry metadata from the in-memory ZIP index without seeking.
-    pub fn entry_info(&self, entry: usize) -> Result<EntryInfo, String> {
-        let Source::Zip { zip, .. } = &self.source else {
-            return Err("not a ZIP archive".to_string());
-        };
-        let file = zip
-            .by_index_data(entry)
-            .map_err(|e| format!("entry {entry}: {e}"))?;
-        if file.size() > MAX_ENTRY_BYTES {
-            return Err(format!("entry {entry} is too large"));
-        }
-        Ok(EntryInfo {
-            size: file.size(),
-            crc32: file.crc32(),
-        })
     }
 
     /// Streams a decompressed entry into `writer` without buffering it in memory.

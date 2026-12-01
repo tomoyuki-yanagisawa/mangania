@@ -8,7 +8,6 @@ usage:
   mangania-cli list ARCHIVE
   mangania-cli check ARCHIVE
   mangania-cli export ARCHIVE --out DIR [--pages RANGE] [--name TEMPLATE] [--force]
-  mangania-cli render ARCHIVE --page N --out FILE
   mangania-cli --help
 
   --pages        pages to export: N, N-M, or N- (1-based, default all)
@@ -47,8 +46,5 @@ fn run(command: Command) -> Result<(), Box<dyn Error>> {
             args.force,
             &DiskCache::default(),
         ),
-        Command::Render { path, page, output } => {
-            cli::render::render(&path, page, &output, &DiskCache::default())
-        }
     }
 }

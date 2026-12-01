@@ -3,7 +3,6 @@
 pub mod check;
 pub mod export;
 pub mod list;
-pub mod render;
 
 mod pages;
 
@@ -16,18 +15,9 @@ pub use pages::Pages;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
-    List {
-        path: PathBuf,
-    },
-    Check {
-        path: PathBuf,
-    },
+    List { path: PathBuf },
+    Check { path: PathBuf },
     Export(ExportArgs),
-    Render {
-        path: PathBuf,
-        page: usize,
-        output: PathBuf,
-    },
     Help,
 }
 
@@ -61,10 +51,6 @@ pub fn parse(args: impl Iterator<Item = OsString>) -> Result<Command, String> {
             path: one_path(rest)?,
         }),
         "export" => Ok(Command::Export(export_args(rest)?)),
-        "render" => {
-            let (path, page, output) = render_args(rest)?;
-            Ok(Command::Render { path, page, output })
-        }
         _ => Err(format!("unknown command: {name}; try --help")),
     }
 }
@@ -112,37 +98,4 @@ fn export_args(mut rest: impl Iterator<Item = OsString>) -> Result<ExportArgs, S
         name,
         force,
     })
-}
-
-fn render_args(
-    mut rest: impl Iterator<Item = OsString>,
-) -> Result<(PathBuf, usize, PathBuf), String> {
-    let mut path = None;
-    let mut page = None;
-    let mut output = None;
-
-    while let Some(arg) = rest.next() {
-        match arg.to_str() {
-            Some("--page") => {
-                let value = rest.next().ok_or("--page requires a page number")?;
-                page = Some(
-                    value
-                        .to_str()
-                        .and_then(|value| value.parse().ok())
-                        .ok_or("--page requires a page number")?,
-                );
-            }
-            Some("--out") => {
-                output = Some(PathBuf::from(rest.next().ok_or("--out requires a file")?));
-            }
-            _ if path.is_none() => path = Some(PathBuf::from(arg)),
-            _ => return Err(format!("unexpected argument: {}", arg.to_string_lossy())),
-        }
-    }
-
-    Ok((
-        path.ok_or("ARCHIVE path is required")?,
-        page.ok_or("--page is required")?,
-        output.ok_or("--out is required")?,
-    ))
 }

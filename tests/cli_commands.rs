@@ -29,15 +29,3 @@ fn lists_a_valid_archive() {
 
     common::cleanup(&path);
 }
-
-#[test]
-fn renders_a_page_to_a_file() {
-    let image = common::png();
-    let path = common::temp_zip(&[("1.png", image.as_slice())]);
-    let output = path.parent().unwrap().join("out.png");
-
-    cli::render::render(&path, 1, &output, &common::cache_for(&path)).unwrap();
-
-    assert!(output.exists());
-    common::cleanup(&path);
-}
