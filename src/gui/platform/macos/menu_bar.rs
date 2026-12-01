@@ -13,9 +13,9 @@ use winit::platform::macos::EventLoopBuilderExtMacOS;
 
 use crate::config::{DisplayMode, ScaleFilter};
 use crate::gui::event::UserEvent;
-use crate::input::bindings::Action;
-use crate::platform::menu::{NAVIGATION_ITEMS, labels};
-use crate::platform::{MenuCommand, MenuState, action_for_mode};
+use crate::gui::input::bindings::Action;
+use crate::gui::platform::menu::{NAVIGATION_ITEMS, labels};
+use crate::gui::platform::{MenuCommand, MenuState, action_for_mode};
 
 /// Lets the app install its own system menu instead of winit's default menu.
 pub(crate) fn disable_default_menu(

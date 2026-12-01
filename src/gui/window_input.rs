@@ -6,7 +6,7 @@ use winit::keyboard::Key;
 
 use crate::config::DisplayMode;
 use crate::debug_log;
-use crate::input::bindings::{Action, MouseInput, WheelDirection};
+use crate::gui::input::bindings::{Action, MouseInput, WheelDirection};
 use crate::navigation;
 
 use super::App;

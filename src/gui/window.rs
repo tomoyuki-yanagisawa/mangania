@@ -27,7 +27,7 @@ impl Window {
             .with_title("MangaNia")
             .with_inner_size(LogicalSize::new(1200.0, 900.0));
         #[cfg(target_os = "windows")]
-        let attributes = crate::platform::apply_window_icon(attributes);
+        let attributes = crate::gui::platform::apply_window_icon(attributes);
         let window = event_loop
             .create_window(attributes)
             .map_err(|error| format!("create window: {error}"))?;

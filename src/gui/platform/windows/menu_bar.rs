@@ -19,9 +19,9 @@ use super::hwnd_of;
 use crate::config::{DisplayMode, ScaleFilter};
 use crate::debug_log;
 use crate::gui::event::UserEvent;
-use crate::input::bindings::Action;
-use crate::platform::menu::{NAVIGATION_ITEMS, labels};
-use crate::platform::{MenuCommand, MenuState, action_for_mode};
+use crate::gui::input::bindings::Action;
+use crate::gui::platform::menu::{NAVIGATION_ITEMS, labels};
+use crate::gui::platform::{MenuCommand, MenuState, action_for_mode};
 
 const SUBCLASS_ID: usize = 1;
 

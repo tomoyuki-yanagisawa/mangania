@@ -4,23 +4,43 @@ version = "0.1.21"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 
+[features]
+default = ["gui"]
+gui = [
+    "dep:winit",
+    "dep:softbuffer",
+    "dep:objc2",
+    "dep:objc2-app-kit",
+    "dep:objc2-foundation",
+]
+
+[[bin]]
+name = "mangania"
+path = "src/main.rs"
+required-features = ["gui"]
+
+[[test]]
+name = "bindings"
+path = "tests/bindings.rs"
+required-features = ["gui"]
+
 [dependencies]
 fast_image_resize = { version = "6.1.0", features = ["image"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "bmp"] }
 same-file = "1.0.6"
 serde = { version = "1.0.229", features = ["derive"] }
-softbuffer = "0.4.8"
+softbuffer = { version = "0.4.8", optional = true }
 toml = "1.2.1"
-winit = "0.30.12"
+winit = { version = "0.30.12", optional = true }
 zip = { version = "9.5.1", default-features = false, features = ["deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.52.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSCell", "NSApplication", "NSMenu", "NSMenuItem", "NSResponder"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSGeometry", "NSObject", "NSString"] }
+objc2 = { version = "0.6.5", optional = true }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSCell", "NSApplication", "NSMenu", "NSMenuItem", "NSResponder"], optional = true }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSGeometry", "NSObject", "NSString"], optional = true }
 
 [target.'cfg(not(windows))'.dependencies]
 dirs = "7.0.0"
