@@ -24,20 +24,25 @@ cargo run --release -- --prefetch 4 path/to/book.zip
 
 引数なしで起動した場合は空のウィンドウが開きます。ZIP または画像フォルダをウィンドウへドラッグ＆ドロップすると読み込みます。画像フォルダは選択したフォルダ直下の画像だけを読みます。サブフォルダを読むときは、そのフォルダを開き直してください。
 
-GUIを開かずに確認することもできます。
+GUI を開かずに確認・書き出しもできます。CLI は `mangania-cli` で、サブコマンドを指定します。
 
 ```sh
 # ページ一覧（自然順）を表示
-cargo run --release -- --list path/to/book.zip
+cargo run --release --bin mangania-cli -- list path/to/book.zip
 
 # 全ページをデコードしてエラーを確認（失敗時は終了コード1）
-cargo run --release -- --check path/to/book.zip
+cargo run --release --bin mangania-cli -- check path/to/book.zip
 
-# 指定ページを画像として出力（1始まり）
-cargo run --release -- --render-page 1 out.png path/to/book.zip
+# 元画像のまま書き出す（--pages は 3 / 2-5 / 4- の形式。省略時は全ページ）
+cargo run --release --bin mangania-cli -- export path/to/book.zip --out out --pages 1-5
+
+# 指定ページをデコードして画像として出力（1始まり）
+cargo run --release --bin mangania-cli -- render path/to/book.zip --page 1 --out out.png
 ```
 
-Windows の exe は GUI サブシステムでビルドしているため、ダブルクリックではコンソールウィンドウが開きません。`--list` などの CLI モードでは親コンソールに接続し、標準出力のリダイレクトも維持します。ウィンドウのタイトルバーとタスクバーには、`assets/icon.svg` からビルド時に生成したアプリアイコンを表示します（Windows のみ）。
+`export` の出力名は GUI と同じ `{book}_{page:03}` が既定です。`--name "{page}"` などで変更でき、既存ファイルは `--force` を付けたときだけ上書きします。
+
+GUI の `mangania` は Windows では GUI サブシステム、CLI の `mangania-cli` はコンソールサブシステムでビルドするため、ダブルクリックでコンソールウィンドウが開くことはありません。ウィンドウのタイトルバーとタスクバーには、`assets/icon.svg` からビルド時に生成したアプリアイコンを表示します（Windows のみ）。
 
 | 操作 | キー・マウス |
 | --- | --- |
@@ -329,9 +334,12 @@ cargo +nightly build -Z build-std --target x86_64-win7-windows-msvc --release
 ```text
 src/
 ├── lib.rs       # ライブラリ入口（コアAPI）
-├── main.rs      # CLI
-├── app/
+├── main.rs      # GUI の入口（mangania）
+├── bin/
+│   └── mangania-cli.rs # CLI の入口（mangania-cli）
+├── gui/
 │   ├── mod.rs   # run、App、イベントループ
+│   ├── args.rs  # GUI の引数（書庫パス、先読み数）
 │   ├── commands.rs # 表示設定、全画面、メニュー操作
 │   ├── draw.rs  # 描画、ビューポート、画像受信
 │   ├── event.rs # ワーカー・メニューから届くイベント
@@ -364,7 +372,6 @@ src/
 ├── platform/
 │   ├── menu.rs # ネイティブメニュー共通のコマンド、ラベル、チェック状態
 │   ├── windows/
-│   │   ├── console.rs  # 親コンソールへの接続
 │   │   ├── icon.rs     # タイトルバー / タスクバーのアイコン（build.rs 生成）
 │   │   ├── menu_bar.rs # Win32 メニューバー、WM_COMMAND / アクティブ化クリック
 │   │   └── shortcut.rs # .lnk の COM 解決
@@ -372,9 +379,17 @@ src/
 │       └── menu_bar.rs # AppKit のシステムメニューバー
 ├── config.rs    # TOML設定（表示・保存・縮小フィルタ・拡大可否の永続化）
 ├── debug_log.rs # デバッグログ出力
-├── cli.rs       # 引数解析
-├── export.rs    # 表示中ページの保存、ファイル名テンプレート
-└── headless.rs  # GUIなしの list / check / render-page
+├── cli/
+│   ├── mod.rs   # サブコマンドの解析
+│   ├── list.rs  # ページ一覧
+│   ├── check.rs # 全ページのデコード確認
+│   ├── export.rs # 元画像の書き出し
+│   ├── render.rs # 指定ページを画像として保存
+│   └── pages.rs # ページ範囲
+├── export/
+│   ├── mod.rs   # ページ保存
+│   ├── name.rs  # ファイル名テンプレート
+│   └── copy.rs  # 元ファイルのコピー
 
 tests/
 ├── common/mod.rs
@@ -382,10 +397,11 @@ tests/
 ├── bindings.rs
 ├── cache.rs
 ├── cli.rs
+├── cli_commands.rs
+├── cli_export.rs
 ├── decoder.rs
 ├── config.rs
 ├── export.rs
-├── headless.rs
 ├── navigation.rs
 ├── open.rs
 ├── prefetch.rs
@@ -399,7 +415,7 @@ cargo test
 cargo clippy --all-targets
 ```
 
-自然順ソート、パス除外、PNG/JPEG/WebP/BMPデコード、単ページ・見開き・混合表示の描画、CLI引数、ヘッドレス `--check` / `--render-page`、表示サイズキャッシュの上限・距離ベースの破棄・再利用、ナビゲーション境界、winit非依存のPrefetch（現在位置順のキューと見開き単位の先読みを含む）、設定のTOML読み書き（表示モード・縮小フィルタ・拡大可否・キャッシュページ数・並列デコード数・ディスクキャッシュ含む）、ファイル名テンプレート展開・サニタイズ・元画像バイト列の保存、キー・マウス割り当ての解析と一致判定、シングル/ダブルクリックの判定、ZIP / RAR / 7z / HTML / 空 / 破損ファイルの形式判定、画像フォルダの直下のみの読み込みとサブフォルダ・シンボリックリンク・隠しファイルの除外、`.lnk` のエラー、ディスクキャッシュのヒット・再展開・アーカイブ変更時の無効化・破損ファイルの削除・キャッシュ作成失敗時のエラーをテストしています。GUI操作は手動確認です。
+自然順ソート、パス除外、PNG/JPEG/WebP/BMPデコード、単ページ・見開き・混合表示の描画、CLIサブコマンドの解析、`check` / `render`、元画像の一括書き出し（範囲指定・上書き防止・名前の重複検出）、表示サイズキャッシュの上限・距離ベースの破棄・再利用、ナビゲーション境界、winit非依存のPrefetch（現在位置順のキューと見開き単位の先読みを含む）、設定のTOML読み書き（表示モード・縮小フィルタ・拡大可否・キャッシュページ数・並列デコード数・ディスクキャッシュ含む）、ファイル名テンプレート展開・サニタイズ・元画像バイト列の保存、キー・マウス割り当ての解析と一致判定、シングル/ダブルクリックの判定、ZIP / RAR / 7z / HTML / 空 / 破損ファイルの形式判定、画像フォルダの直下のみの読み込みとサブフォルダ・シンボリックリンク・隠しファイルの除外、`.lnk` のエラー、ディスクキャッシュのヒット・再展開・アーカイブ変更時の無効化・破損ファイルの削除・キャッシュ作成失敗時のエラーをテストしています。GUI操作は手動確認です。
 
 ## CI / リリース
 

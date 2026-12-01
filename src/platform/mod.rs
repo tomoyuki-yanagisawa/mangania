@@ -1,6 +1,6 @@
 use winit::event_loop::{EventLoop, EventLoopBuilder};
 
-use crate::app::event::UserEvent;
+use crate::gui::event::UserEvent;
 
 #[cfg(target_os = "macos")]
 pub(crate) mod macos;

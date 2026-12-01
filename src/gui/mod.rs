@@ -1,3 +1,5 @@
+pub mod args;
+
 mod commands;
 mod draw;
 pub(crate) mod event;

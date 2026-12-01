@@ -64,6 +64,19 @@ pub fn save_viewed_page(
     )
 }
 
+/// The output path for one page, before anything is written.
+pub fn output_path(
+    entry: &Entry,
+    index: usize,
+    page: &Page,
+    output_dir: &Path,
+    template: &str,
+) -> PathBuf {
+    let book = name::book_name(&entry.path, entry.archive.directory_root().is_some());
+    let stem = name::page_file_stem(template, &book, index + 1, &page.name);
+    output_dir.join(format!("{stem}.{}", name::extension(&page.name)))
+}
+
 /// Writes one page of an already-open archive into `output_dir`.
 ///
 /// `index` is the zero-based display index, used for `{page}`. The file keeps
@@ -76,9 +89,7 @@ pub fn save_page(
     template: &str,
     cache: &DiskCache,
 ) -> Result<PathBuf, String> {
-    let book = name::book_name(&entry.path, entry.archive.directory_root().is_some());
-    let stem = name::page_file_stem(template, &book, index + 1, &page.name);
-    let output = output_dir.join(format!("{stem}.{}", name::extension(&page.name)));
+    let output = output_path(entry, index, page, output_dir, template);
     let source = cache.page_path(&mut entry.archive, page)?.path;
     copy::copy_page(&source, &output)
         .map_err(|error| format!("copy {} to {}: {error}", source.display(), output.display()))?;
