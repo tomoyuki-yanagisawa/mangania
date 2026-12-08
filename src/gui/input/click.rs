@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use winit::dpi::PhysicalPosition;
 use winit::event::MouseButton;
@@ -17,6 +17,7 @@ struct PendingClick {
 pub(crate) struct ClickTracker {
     cursor: PhysicalPosition<f64>,
     pending: Option<PendingClick>,
+    last_press: Vec<(MouseButton, Instant)>,
 }
 
 impl ClickTracker {
@@ -24,6 +25,7 @@ impl ClickTracker {
         Self {
             cursor: PhysicalPosition::new(0.0, 0.0),
             pending: None,
+            last_press: Vec::new(),
         }
     }
 
@@ -39,6 +41,10 @@ impl ClickTracker {
         mouse: &MouseBindings,
         now: Instant,
     ) -> Vec<Action> {
+        if self.is_debounced(button, mouse.click_debounce(), now) {
+            return Vec::new();
+        }
+
         let mut actions = Vec::new();
         let double = mouse.double_action(button);
         if double.is_none() {
@@ -73,6 +79,25 @@ impl ClickTracker {
         actions
     }
 
+    /// Drops a press of `button` that is too close to the previous accepted one.
+    fn is_debounced(&mut self, button: MouseButton, debounce: Duration, now: Instant) -> bool {
+        if debounce.is_zero() {
+            return false;
+        }
+        let last = self
+            .last_press
+            .iter()
+            .rev()
+            .find(|(pressed, _)| *pressed == button)
+            .map(|(_, time)| *time);
+        if last.is_some_and(|last| now.saturating_duration_since(last) < debounce) {
+            return true;
+        }
+        self.last_press.retain(|(pressed, _)| *pressed != button);
+        self.last_press.push((button, now));
+        false
+    }
+
     pub(crate) fn flush(&mut self) -> Option<Action> {
         self.pending.take().and_then(|pending| pending.action)
     }
@@ -80,6 +105,7 @@ impl ClickTracker {
     /// Drops a pending single click without running it.
     pub(crate) fn cancel(&mut self) {
         self.pending = None;
+        self.last_press.clear();
     }
 
     pub(crate) fn deadline(&self) -> Option<Instant> {
@@ -118,6 +144,29 @@ prev = ["right"]
 save_page = []
 "#,
         )
+    }
+
+    fn mouse_with_debounce(debounce_ms: u64) -> MouseBindings {
+        MouseBindings::parse(&format!(
+            r#"
+click_debounce_ms = {debounce_ms}
+[bindings]
+next = ["left"]
+prev = ["right"]
+save_page = []
+"#
+        ))
+    }
+
+    fn mouse_with_debounce_and_double(debounce_ms: u64) -> MouseBindings {
+        MouseBindings::parse(&format!(
+            r#"
+click_debounce_ms = {debounce_ms}
+[bindings]
+next = ["left"]
+save_page = ["double_left"]
+"#
+        ))
     }
 
     #[test]
@@ -211,6 +260,77 @@ save_page = []
         assert_eq!(
             clicks.press(MouseButton::Right, &mouse, now + Duration::from_millis(100)),
             vec![Action::Next, Action::Prev]
+        );
+    }
+
+    #[test]
+    fn ignores_repeated_presses_within_the_debounce() {
+        let mut clicks = ClickTracker::new();
+        let mouse = mouse_with_debounce(50);
+        let now = Instant::now();
+
+        assert_eq!(
+            clicks.press(MouseButton::Left, &mouse, now),
+            vec![Action::Next]
+        );
+        assert!(
+            clicks
+                .press(MouseButton::Left, &mouse, now + Duration::from_millis(10))
+                .is_empty()
+        );
+        assert_eq!(
+            clicks.press(MouseButton::Left, &mouse, now + Duration::from_millis(60)),
+            vec![Action::Next]
+        );
+    }
+
+    #[test]
+    fn debounce_is_per_button() {
+        let mut clicks = ClickTracker::new();
+        let mouse = mouse_with_debounce(50);
+        let now = Instant::now();
+
+        assert_eq!(
+            clicks.press(MouseButton::Left, &mouse, now),
+            vec![Action::Next]
+        );
+        assert_eq!(
+            clicks.press(MouseButton::Right, &mouse, now + Duration::from_millis(10)),
+            vec![Action::Prev]
+        );
+    }
+
+    #[test]
+    fn ignored_repeat_does_not_cancel_a_pending_double_click() {
+        let mut clicks = ClickTracker::new();
+        let mouse = mouse_with_debounce_and_double(30);
+        let now = Instant::now();
+
+        assert!(clicks.press(MouseButton::Left, &mouse, now).is_empty());
+        assert!(
+            clicks
+                .press(MouseButton::Left, &mouse, now + Duration::from_millis(10))
+                .is_empty()
+        );
+        assert_eq!(
+            clicks.press(MouseButton::Left, &mouse, now + Duration::from_millis(200)),
+            vec![Action::SavePage]
+        );
+    }
+
+    #[test]
+    fn zero_debounce_accepts_repeated_presses() {
+        let mut clicks = ClickTracker::new();
+        let mouse = mouse_with_debounce(0);
+        let now = Instant::now();
+
+        assert_eq!(
+            clicks.press(MouseButton::Left, &mouse, now),
+            vec![Action::Next]
+        );
+        assert_eq!(
+            clicks.press(MouseButton::Left, &mouse, now + Duration::from_millis(1)),
+            vec![Action::Next]
         );
     }
 }

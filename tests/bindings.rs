@@ -175,6 +175,7 @@ fn default_mouse_bindings_work() {
     );
     assert_eq!(bindings.wheel_threshold(), 50.0);
     assert_eq!(bindings.double_click_interval(), Duration::from_millis(500));
+    assert_eq!(bindings.click_debounce(), Duration::ZERO);
 }
 
 #[test]
@@ -183,6 +184,7 @@ fn custom_mouse_bindings_replace_defaults() {
         r#"
 wheel_threshold = 25.5
 double_click_ms = 250
+click_debounce_ms = 40
 
 [bindings]
 next = ["middle", "wheel_up"]
@@ -210,6 +212,7 @@ save_page = ["double_left", "double_middle"]
 
     assert_eq!(bindings.wheel_threshold(), 25.5);
     assert_eq!(bindings.double_click_interval(), Duration::from_millis(250));
+    assert_eq!(bindings.click_debounce(), Duration::from_millis(40));
 }
 
 #[test]
@@ -217,4 +220,5 @@ fn invalid_mouse_options_use_defaults() {
     let bindings = MouseBindings::parse("wheel_threshold = 0\ndouble_click_ms = 0\n");
     assert_eq!(bindings.wheel_threshold(), 50.0);
     assert_eq!(bindings.double_click_interval(), Duration::from_millis(500));
+    assert_eq!(bindings.click_debounce(), Duration::ZERO);
 }

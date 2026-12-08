@@ -11,6 +11,7 @@ use super::{Action, load_bindings, resolve_bindings};
 pub const MOUSE_FILE: &str = "mouse.toml";
 pub const DEFAULT_WHEEL_THRESHOLD: f32 = 50.0;
 pub const DEFAULT_DOUBLE_CLICK_MS: u64 = 500;
+pub const DEFAULT_CLICK_DEBOUNCE_MS: u64 = 0;
 
 pub const DEFAULT_MOUSE: &str = r#"# MangaNia mouse bindings.
 # Buttons: left, right, middle, back, forward.
@@ -19,9 +20,12 @@ pub const DEFAULT_MOUSE: &str = r#"# MangaNia mouse bindings.
 # wheel_threshold is how much scroll is needed to turn a page.
 # When a button has a double-click action, its single-click action is delayed
 # by double_click_ms so the two can be distinguished.
+# click_debounce_ms ignores repeated presses of the same button within this
+# many milliseconds. 0 disables it. The first press is always accepted.
 
 wheel_threshold = 50.0
 double_click_ms = 500
+click_debounce_ms = 0
 
 [bindings]
 next = ["left", "wheel_down"]
@@ -78,6 +82,7 @@ struct RawMouseBindings {
     bindings: BTreeMap<String, Vec<String>>,
     wheel_threshold: Option<f32>,
     double_click_ms: Option<u64>,
+    click_debounce_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,6 +90,7 @@ pub struct MouseBindings {
     pairs: Vec<(MouseInput, Action)>,
     threshold: f32,
     double_click: Duration,
+    click_debounce: Duration,
 }
 
 impl Default for MouseBindings {
@@ -97,6 +103,7 @@ impl Default for MouseBindings {
                     pairs: Vec::new(),
                     threshold: DEFAULT_WHEEL_THRESHOLD,
                     double_click: Duration::from_millis(DEFAULT_DOUBLE_CLICK_MS),
+                    click_debounce: Duration::from_millis(DEFAULT_CLICK_DEBOUNCE_MS),
                 }
             }
         }
@@ -141,6 +148,8 @@ impl MouseBindings {
             }
             None => Duration::from_millis(DEFAULT_DOUBLE_CLICK_MS),
         };
+        let click_debounce =
+            Duration::from_millis(raw.click_debounce_ms.unwrap_or(DEFAULT_CLICK_DEBOUNCE_MS));
         Self {
             pairs: resolve_bindings(
                 raw.bindings,
@@ -151,6 +160,7 @@ impl MouseBindings {
             ),
             threshold,
             double_click,
+            click_debounce,
         }
     }
 
@@ -167,6 +177,10 @@ impl MouseBindings {
 
     pub fn double_click_interval(&self) -> Duration {
         self.double_click
+    }
+
+    pub fn click_debounce(&self) -> Duration {
+        self.click_debounce
     }
 
     pub fn double_action(&self, button: MouseButton) -> Option<Action> {
