@@ -10,7 +10,7 @@ use mangania::storage::disk_cache::DiskCache;
 #[test]
 fn prefetches_without_a_winit_event_loop() {
     let image = common::png();
-    let path = common::temp_zip(&[
+    let (_dir, path) = common::temp_zip(&[
         ("10.png", b"not an image"),
         ("notes.txt", b"ignored"),
         ("2.png", image.as_slice()),
@@ -35,13 +35,13 @@ fn prefetches_without_a_winit_event_loop() {
     assert!(std::fs::read_dir(&cache_dir).unwrap().next().is_some());
 
     drop(prefetch);
-    common::cleanup(&path);
 }
 
 #[test]
 fn decodes_two_pages_with_two_threads() {
     let image = common::png();
-    let path = common::temp_zip(&[("1.png", image.as_slice()), ("2.png", image.as_slice())]);
+    let (_dir, path) =
+        common::temp_zip(&[("1.png", image.as_slice()), ("2.png", image.as_slice())]);
     let cache_dir = path.parent().unwrap().join("cache");
     let archive = Archive::open(&path).unwrap();
     let mut prefetch = Prefetch::start(archive, DiskCache::new(cache_dir), 2, || true);
@@ -60,13 +60,13 @@ fn decodes_two_pages_with_two_threads() {
     assert_eq!(finished, HashSet::from([0, 1]));
 
     drop(prefetch);
-    common::cleanup(&path);
 }
 
 #[test]
 fn queued_jobs_keep_the_requested_order() {
     let image = common::png();
-    let path = common::temp_zip(&[("1.png", image.as_slice()), ("2.png", image.as_slice())]);
+    let (_dir, path) =
+        common::temp_zip(&[("1.png", image.as_slice()), ("2.png", image.as_slice())]);
     let cache_dir = path.parent().unwrap().join("cache");
     let archive = Archive::open(&path).unwrap();
     let mut prefetch = Prefetch::start(archive, DiskCache::new(cache_dir), 1, || true);
@@ -87,5 +87,4 @@ fn queued_jobs_keep_the_requested_order() {
     assert_eq!(order, vec![1, 0]);
 
     drop(prefetch);
-    common::cleanup(&path);
 }

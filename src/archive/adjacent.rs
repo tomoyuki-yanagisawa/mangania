@@ -82,25 +82,16 @@ fn has_page_image(directory: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-    use std::sync::atomic::{AtomicU64, Ordering};
-
     use super::adjacent_archive;
 
-    fn temp_dir() -> PathBuf {
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-        let dir = std::env::temp_dir().join(format!(
-            "mangania-adjacent-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        std::fs::create_dir_all(&dir).expect("create temp dir");
-        dir
+    fn temp_dir() -> tempfile::TempDir {
+        tempfile::tempdir().expect("create temp dir")
     }
 
     #[test]
     fn moves_through_archives_in_natural_order() {
-        let dir = temp_dir();
+        let temp = temp_dir();
+        let dir = temp.path();
         for name in ["1.zip", "2.zip", "10.cbz", "notes.txt", ".hidden.zip"] {
             std::fs::write(dir.join(name), b"").expect("write file");
         }
@@ -124,13 +115,12 @@ mod tests {
         );
 
         assert_eq!(adjacent_archive(&dir.join("notes.txt"), 1), None);
-
-        std::fs::remove_dir_all(&dir).expect("remove temp dir");
     }
 
     #[test]
     fn moves_through_image_directories_of_the_same_kind() {
-        let dir = temp_dir();
+        let temp = temp_dir();
+        let dir = temp.path();
         for name in ["book1", "book2", "notes", ".hidden"] {
             std::fs::create_dir(dir.join(name)).expect("create directory");
         }
@@ -149,7 +139,5 @@ mod tests {
             adjacent_archive(&dir.join("book2"), -1),
             Some(dir.join("book1"))
         );
-
-        std::fs::remove_dir_all(&dir).expect("remove temp dir");
     }
 }

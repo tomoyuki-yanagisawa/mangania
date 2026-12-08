@@ -29,14 +29,12 @@ mod tests {
 
     #[test]
     fn creates_missing_parents_and_keeps_existing_contents() {
-        let dir =
-            std::env::temp_dir().join(format!("mangania-default-file-{}", std::process::id()));
-        let path = dir.join("nested").join("config.toml");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("config.toml");
 
         create_if_missing(&path, b"first").unwrap();
         create_if_missing(&path, b"second").unwrap();
 
         assert_eq!(std::fs::read(&path).unwrap(), b"first");
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

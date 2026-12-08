@@ -51,8 +51,8 @@ mod tests {
 
     #[test]
     fn writes_debug_lines() {
-        let dir = std::env::temp_dir().join(format!("mangania-debug-log-{}", std::process::id()));
-        let path = dir.join("debug.log");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("debug.log");
 
         init(&path).unwrap();
         log(format_args!("probe"));
@@ -60,7 +60,5 @@ mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("MangaNia"));
         assert!(text.contains("probe"));
-
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -41,7 +41,7 @@ fn cache_files(directory: &Path) -> Vec<PathBuf> {
 #[test]
 fn extracts_on_miss_and_reuses_on_hit() {
     let image = common::png();
-    let path = common::temp_zip(&[("1.png", image.as_slice())]);
+    let (_dir, path) = common::temp_zip(&[("1.png", image.as_slice())]);
     let cache = common::cache_for(&path);
     let zip = File::open(&path).unwrap();
     let mut cursor = zip.try_clone().unwrap();
@@ -69,13 +69,11 @@ fn extracts_on_miss_and_reuses_on_hit() {
     let files = cache_files(directory);
     assert_eq!(files.len(), 1);
     assert_eq!(files[0], first.path);
-
-    common::cleanup(&path);
 }
 
 #[test]
 fn caches_only_requested_pages_using_display_order_and_original_bytes() {
-    let path = common::temp_zip(&[
+    let (_dir, path) = common::temp_zip(&[
         ("chapter/10.JPG", b"ten"),
         ("chapter/2.png", b"two"),
         ("chapter/3.webp", b"three"),
@@ -93,19 +91,19 @@ fn caches_only_requested_pages_using_display_order_and_original_bytes() {
     );
     assert_eq!(std::fs::read(first).unwrap(), b"two");
     assert_eq!(std::fs::read(last).unwrap(), b"ten");
-    common::cleanup(&path);
 }
 
 #[test]
 fn changing_one_page_selects_a_different_archive_directory() {
-    let path = common::temp_zip(&[("1.png", b"same"), ("2.png", b"old")]);
+    let (_dir, path) = common::temp_zip(&[("1.png", b"same"), ("2.png", b"old")]);
     let cache = common::cache_for(&path);
     let mut archive = Archive::open(&path).unwrap();
     let first = source(&cache, &mut archive, 0).unwrap();
     drop(archive);
 
     let metadata = std::fs::metadata(&path).unwrap();
-    let replacement = common::temp_zip(&[("1.png", b"same"), ("2.png", b"new")]);
+    let (_replacement_dir, replacement) =
+        common::temp_zip(&[("1.png", b"same"), ("2.png", b"new")]);
     assert_eq!(
         std::fs::metadata(&replacement).unwrap().len(),
         metadata.len()
@@ -117,7 +115,6 @@ fn changing_one_page_selects_a_different_archive_directory() {
         .unwrap()
         .set_modified(metadata.modified().unwrap())
         .unwrap();
-    common::cleanup(&replacement);
 
     let mut archive = Archive::open(&path).unwrap();
     let second = source(&cache, &mut archive, 0).unwrap();
@@ -125,14 +122,12 @@ fn changing_one_page_selects_a_different_archive_directory() {
     assert_eq!(std::fs::read(second).unwrap(), b"same");
     let changed = source(&cache, &mut archive, 1).unwrap();
     assert_eq!(std::fs::read(changed).unwrap(), b"new");
-
-    common::cleanup(&path);
 }
 
 #[test]
 fn clear_removes_all_cached_files() {
     let image = common::png();
-    let path = common::temp_zip(&[("1.png", image.as_slice())]);
+    let (_dir, path) = common::temp_zip(&[("1.png", image.as_slice())]);
     let cache = common::cache_for(&path);
     let mut archive = Archive::open(&path).unwrap();
 
@@ -143,13 +138,11 @@ fn clear_removes_all_cached_files() {
 
     let cached = source(&cache, &mut archive, 0).unwrap();
     assert_eq!(std::fs::read(cached).unwrap(), image);
-
-    common::cleanup(&path);
 }
 
 #[test]
 fn cache_directory_failure_is_an_error() {
-    let path = common::temp_zip(&[("1.png", common::png().as_slice())]);
+    let (_dir, path) = common::temp_zip(&[("1.png", common::png().as_slice())]);
     let blocker = path.parent().unwrap().join("cache-blocker");
     std::fs::write(&blocker, b"not a directory").unwrap();
     let cache = DiskCache::new(blocker.join("cache"));
@@ -157,14 +150,12 @@ fn cache_directory_failure_is_an_error() {
 
     let error = source(&cache, &mut archive, 0).unwrap_err();
     assert!(error.contains("disk cache"), "unexpected error: {error}");
-
-    common::cleanup(&path);
 }
 
 #[test]
 fn corrupt_cached_file_is_removed_and_rebuilt_on_next_read() {
     let image = common::png();
-    let path = common::temp_zip(&[("1.png", image.as_slice())]);
+    let (_dir, path) = common::temp_zip(&[("1.png", image.as_slice())]);
     let cache = common::cache_for(&path);
     let mut archive = Archive::open(&path).unwrap();
 
@@ -181,14 +172,12 @@ fn corrupt_cached_file_is_removed_and_rebuilt_on_next_read() {
     let decoded = decode(&cache, &mut archive, 0).unwrap();
     assert_eq!(decoded.dimensions(), (4, 3));
     assert_eq!(std::fs::read(&cached.path).unwrap(), image);
-
-    common::cleanup(&path);
 }
 
 #[test]
 fn truncated_cached_file_is_replaced() {
     let image = common::png();
-    let path = common::temp_zip(&[("1.png", image.as_slice())]);
+    let (_dir, path) = common::temp_zip(&[("1.png", image.as_slice())]);
     let cache = common::cache_for(&path);
     let mut archive = Archive::open(&path).unwrap();
 
@@ -198,29 +187,26 @@ fn truncated_cached_file_is_replaced() {
     let source = source(&cache, &mut archive, 0).unwrap();
     assert_eq!(source, cached);
     assert_eq!(std::fs::read(&source).unwrap(), image);
-
-    common::cleanup(&path);
 }
 
 #[test]
 fn undecodable_entry_reports_an_error() {
-    let path = common::temp_zip(&[("1.png", b"not an image".as_slice())]);
+    let (_dir, path) = common::temp_zip(&[("1.png", b"not an image".as_slice())]);
     let cache = common::cache_for(&path);
     let mut archive = Archive::open(&path).unwrap();
 
     let error = decode(&cache, &mut archive, 0).unwrap_err();
     assert!(error.contains("unreadable"), "unexpected error: {error}");
-
-    common::cleanup(&path);
 }
 
 #[test]
 fn directory_pages_are_read_in_place_and_kept_when_undecodable() {
-    let directory = common::temp_dir();
+    let temp = common::temp_dir();
+    let directory = temp.path();
     let image = directory.join("1.png");
     std::fs::write(&image, b"not an image").unwrap();
     let cache = DiskCache::new(directory.join("cache"));
-    let mut archive = Archive::open_directory(&directory).unwrap();
+    let mut archive = Archive::open_directory(directory).unwrap();
 
     let file = page_file(&cache, &mut archive, 0);
     assert!(!file.cached);
@@ -230,6 +216,4 @@ fn directory_pages_are_read_in_place_and_kept_when_undecodable() {
     let error = decode_page(&file).unwrap_err();
     assert!(!error.contains("unreadable"), "unexpected error: {error}");
     assert!(image.exists());
-
-    std::fs::remove_dir_all(&directory).unwrap();
 }
