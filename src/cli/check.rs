@@ -12,9 +12,7 @@ pub fn check(path: &Path, cache: &DiskCache) -> Result<(), Box<dyn Error>> {
     let mut failed = 0;
 
     for page in 0..total {
-        let Some(page_info) = entry.page(page).cloned() else {
-            continue;
-        };
+        let page_info = entry.pages()[page].clone();
         let result = cache
             .page_path(&mut entry.archive, &page_info)
             .and_then(|file| decode_page(cache, &file));

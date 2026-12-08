@@ -16,9 +16,9 @@ fn prefetches_without_a_winit_event_loop() {
         ("2.png", image.as_slice()),
     ]);
     let cache_dir = path.parent().unwrap().join("cache");
-    let mut archive = Archive::open(&path).unwrap();
+    let archive = Archive::open(&path).unwrap();
     assert_eq!(archive.pages[0].name, "2.png");
-    let pages = std::mem::take(&mut archive.pages).into();
+    let pages = std::sync::Arc::clone(&archive.pages);
     let mut prefetch =
         Prefetch::start(archive, pages, DiskCache::new(cache_dir.clone()), 2, || {
             true
@@ -47,8 +47,8 @@ fn decodes_two_pages_with_two_threads() {
     let image = common::png();
     let path = common::temp_zip(&[("1.png", image.as_slice()), ("2.png", image.as_slice())]);
     let cache_dir = path.parent().unwrap().join("cache");
-    let mut archive = Archive::open(&path).unwrap();
-    let pages = std::mem::take(&mut archive.pages).into();
+    let archive = Archive::open(&path).unwrap();
+    let pages = std::sync::Arc::clone(&archive.pages);
     let mut prefetch = Prefetch::start(archive, pages, DiskCache::new(cache_dir), 2, || true);
     prefetch.set_jobs(vec![0, 1]);
 
@@ -73,8 +73,8 @@ fn queued_jobs_keep_the_requested_order() {
     let image = common::png();
     let path = common::temp_zip(&[("1.png", image.as_slice()), ("2.png", image.as_slice())]);
     let cache_dir = path.parent().unwrap().join("cache");
-    let mut archive = Archive::open(&path).unwrap();
-    let pages = std::mem::take(&mut archive.pages).into();
+    let archive = Archive::open(&path).unwrap();
+    let pages = std::sync::Arc::clone(&archive.pages);
     let mut prefetch = Prefetch::start(archive, pages, DiskCache::new(cache_dir), 1, || true);
     prefetch.set_jobs(vec![1, 0]);
 

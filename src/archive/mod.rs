@@ -9,6 +9,7 @@ use std::fs::File;
 use std::hash::{Hash, Hasher};
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 
 use zip::ZipArchive;
 
@@ -29,7 +30,7 @@ enum Source {
 
 pub struct Archive {
     source: Source,
-    pub pages: Vec<Page>,
+    pub pages: Arc<[Page]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,7 +108,7 @@ impl Archive {
                 zip,
                 cache_id: hash.finish(),
             },
-            pages,
+            pages: pages.into(),
         })
     }
 
@@ -159,7 +160,7 @@ impl Archive {
             source: Source::Directory {
                 root: path.to_path_buf(),
             },
-            pages,
+            pages: pages.into(),
         })
     }
 

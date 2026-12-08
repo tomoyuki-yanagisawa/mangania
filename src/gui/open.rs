@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::archive::Page;
 use crate::archive::open::Entry;
 use crate::debug_log;
 use crate::export;
@@ -35,7 +34,7 @@ impl App {
             Ok(entry) => {
                 let Entry {
                     path: resolved_path,
-                    mut archive,
+                    archive,
                 } = entry;
                 debug_log::log(format_args!(
                     "archive ready: {} page(s)",
@@ -48,7 +47,7 @@ impl App {
                     return;
                 }
 
-                let pages: Arc<[Page]> = std::mem::take(&mut archive.pages).into();
+                let pages = Arc::clone(&archive.pages);
                 let proxy = self.proxy.clone();
                 let cache = DiskCache::default();
                 let cache_bytes = self.config.cache_bytes();
