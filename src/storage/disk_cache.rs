@@ -124,47 +124,31 @@ impl DiskCache {
         let directory = path.parent().expect("cache file has an archive directory");
         fs::create_dir_all(directory)
             .map_err(|error| format!("create disk cache {}: {error}", directory.display()))?;
-        let (temp, mut file) = create_temp(directory, TEMP_PREFIX).map_err(|error| {
+        let mut temp = create_temp(directory, TEMP_PREFIX).map_err(|error| {
             format!("create disk cache temp in {}: {error}", directory.display())
         })?;
-        let result = (|| -> Result<(), String> {
-            let copied = archive
-                .write_index(entry, &mut file)
-                .map_err(|error| format!("extract entry {entry}: {error}"))?;
-            if copied != size {
-                return Err(format!(
-                    "entry {entry} extracted {copied} bytes, expected {size}"
-                ));
-            }
-            file.flush()
-                .map_err(|error| format!("write {}: {error}", temp.display()))?;
-            drop(file);
+        let temp_path = temp.path().to_path_buf();
 
-            match fs::rename(&temp, path) {
-                Ok(()) => Ok(()),
-                Err(error) => {
-                    // Another instance may have finished the same entry first.
-                    let existing = fs::metadata(path)
-                        .map(|metadata| metadata.is_file() && metadata.len() == size)
-                        .unwrap_or(false);
-                    let _ = fs::remove_file(&temp);
-                    if existing {
-                        Ok(())
-                    } else {
-                        Err(format!(
-                            "rename {} to {}: {error}",
-                            temp.display(),
-                            path.display()
-                        ))
-                    }
-                }
-            }
-        })();
-
-        if result.is_err() {
-            let _ = fs::remove_file(&temp);
+        let copied = archive
+            .write_index(entry, temp.as_file_mut())
+            .map_err(|error| format!("extract entry {entry}: {error}"))?;
+        if copied != size {
+            return Err(format!(
+                "entry {entry} extracted {copied} bytes, expected {size}"
+            ));
         }
-        result?;
+        temp.as_file_mut()
+            .flush()
+            .map_err(|error| format!("write {}: {error}", temp_path.display()))?;
+
+        temp.persist(path).map_err(|error| {
+            format!(
+                "rename {} to {}: {}",
+                temp_path.display(),
+                path.display(),
+                error.error
+            )
+        })?;
 
         debug_log::log(format_args!(
             "disk cache: stored entry={entry} bytes={} path={}",
