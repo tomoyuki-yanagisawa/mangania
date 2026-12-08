@@ -15,7 +15,7 @@ pub fn check(path: &Path, cache: &DiskCache) -> Result<(), Box<dyn Error>> {
         let page_info = entry.pages()[page].clone();
         let result = cache
             .page_path(&mut entry.archive, &page_info)
-            .and_then(|file| decode_page(cache, &file));
+            .and_then(|file| decode_page(&file));
         if let Err(error) = result {
             failed += 1;
             eprintln!("page {} ({}): {error}", page + 1, page_info.name);
