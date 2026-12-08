@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::export::DEFAULT_EXPORT_NAME;
+use crate::storage::default_file::create_if_missing;
 
 /// Template written on first launch and embedded in the binary.
 const DEFAULT_CONFIG: &str = include_str!("../config/config.default.toml");
@@ -130,9 +131,7 @@ impl Config {
     }
 
     pub fn load_or_create_from(path: &Path) -> Self {
-        if let Err(error) = write_default_config(path)
-            && error.kind() != io::ErrorKind::AlreadyExists
-        {
+        if let Err(error) = create_if_missing(path, DEFAULT_CONFIG.as_bytes()) {
             eprintln!("mangania: write default config {}: {error}", path.display());
         }
         Self::load_from(path)
@@ -227,17 +226,6 @@ impl Config {
             .unwrap_or(1);
         requested.min(available).clamp(1, MAX_DECODE_BATCH_SIZE)
     }
-}
-
-fn write_default_config(path: &Path) -> io::Result<()> {
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent)?;
-    }
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(path)?;
-    file.write_all(DEFAULT_CONFIG.as_bytes())
 }
 
 fn validate_existing<T: for<'de> Deserialize<'de>>(path: &Path) -> io::Result<()> {
