@@ -4,7 +4,7 @@ use mangania::archive::Archive;
 
 #[test]
 fn indexes_images_in_natural_order_and_skips_unsafe_entries() {
-    let path = common::temp_zip(&[
+    let (_dir, path) = common::temp_zip(&[
         ("10.jpg", b"ten".as_slice()),
         ("2.jpg", b"two".as_slice()),
         ("dir/1.png", b"one".as_slice()),
@@ -36,6 +36,4 @@ fn indexes_images_in_natural_order_and_skips_unsafe_entries() {
         archive.write_index(entry, &mut bytes).unwrap();
         assert_eq!(bytes, expected);
     }
-
-    common::cleanup(&path);
 }

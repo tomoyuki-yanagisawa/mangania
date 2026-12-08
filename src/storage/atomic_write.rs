@@ -34,10 +34,8 @@ mod tests {
 
     #[test]
     fn failed_write_preserves_existing_file() {
-        let dir =
-            std::env::temp_dir().join(format!("mangania-atomic-write-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let output = dir.join("page.png");
+        let dir = tempfile::tempdir().unwrap();
+        let output = dir.path().join("page.png");
         fs::write(&output, b"previous image").unwrap();
 
         assert!(
@@ -48,9 +46,6 @@ mod tests {
             .is_err()
         );
         assert_eq!(fs::read(&output).unwrap(), b"previous image");
-        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
-
-        fs::remove_file(output).unwrap();
-        fs::remove_dir(dir).unwrap();
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
     }
 }

@@ -1,3 +1,5 @@
+mod common;
+
 use std::path::PathBuf;
 
 use mangania::config::{Config, DisplayMode, ScaleFilter};
@@ -114,8 +116,8 @@ fn default_config_text_round_trips() {
 
 #[test]
 fn writes_default_config_on_first_load() {
-    let dir = std::env::temp_dir().join(format!("mangania-config-create-{}", std::process::id()));
-    let path = dir.join("config.toml");
+    let dir = common::temp_dir();
+    let path = dir.path().join("config.toml");
 
     let config = Config::load_or_create_from(&path);
 
@@ -125,14 +127,12 @@ fn writes_default_config_on_first_load() {
     assert!(text.contains("cache_mb = 256"));
     assert!(text.contains("decode_batch_size = 2"));
     assert!(text.contains("# decode_batch_size"));
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn keeps_existing_config_file() {
-    let dir = std::env::temp_dir().join(format!("mangania-config-existing-{}", std::process::id()));
-    let path = dir.join("config.toml");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::temp_dir();
+    let path = dir.path().join("config.toml");
     std::fs::write(&path, "mode = \"spread\"\n").unwrap();
 
     let config = Config::load_or_create_from(&path);
@@ -142,13 +142,12 @@ fn keeps_existing_config_file() {
         std::fs::read_to_string(&path).unwrap(),
         "mode = \"spread\"\n"
     );
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn round_trips_config_file() {
-    let dir = std::env::temp_dir().join(format!("mangania-config-{}", std::process::id()));
-    let path = dir.join("config.toml");
+    let dir = common::temp_dir();
+    let path = dir.path().join("config.toml");
     let config = Config {
         mode: DisplayMode::Mixed,
         export_dir: Some(PathBuf::from("/tmp/mangania-out")),
@@ -168,15 +167,12 @@ fn round_trips_config_file() {
             .contains("# MangaNia settings")
     );
     assert_eq!(Config::load_from(&path), config);
-
-    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]
 fn saves_display_mode_and_preserves_other_settings() {
-    let dir = std::env::temp_dir().join(format!("mangania-config-state-{}", std::process::id()));
-    let path = dir.join("config.toml");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::temp_dir();
+    let path = dir.path().join("config.toml");
     std::fs::write(&path, "mode = \"single\"\nprefetch = 7\n").unwrap();
     let mut config = Config::load_or_create_from(&path);
     config.mode = DisplayMode::Mixed;
@@ -184,14 +180,12 @@ fn saves_display_mode_and_preserves_other_settings() {
     let loaded = Config::load_or_create_from(&path);
     assert_eq!(loaded.mode, DisplayMode::Mixed);
     assert_eq!(loaded.prefetch, 7);
-    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn invalid_files_are_not_overwritten() {
-    let dir = std::env::temp_dir().join(format!("mangania-config-invalid-{}", std::process::id()));
-    let path = dir.join("config.toml");
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = common::temp_dir();
+    let path = dir.path().join("config.toml");
     std::fs::write(&path, "mode = \"invalid\"\n").unwrap();
     let config = Config::load_or_create_from(&path);
     assert_eq!(config, Config::default());
@@ -200,5 +194,4 @@ fn invalid_files_are_not_overwritten() {
         std::fs::read_to_string(path).unwrap(),
         "mode = \"invalid\"\n"
     );
-    std::fs::remove_dir_all(dir).unwrap();
 }
