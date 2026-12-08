@@ -1,9 +1,9 @@
 //! Key and mouse binding configuration.
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
 use crate::config;
+use crate::storage::default_file::create_if_missing;
 
 mod key;
 mod mouse;
@@ -116,28 +116,15 @@ fn load_bindings<T: Default>(file: &str, default_text: &str, parse: impl Fn(&str
     let Some(path) = config::config_path(file) else {
         return T::default();
     };
-    ensure_default_file(&path, default_text);
+    if let Err(error) = create_if_missing(&path, default_text.as_bytes()) {
+        eprintln!("mangania: write {}: {error}", path.display());
+    }
     match std::fs::read_to_string(&path) {
         Ok(text) => parse(&text),
         Err(error) => {
             eprintln!("mangania: read {}: {error}", path.display());
             T::default()
         }
-    }
-}
-
-fn ensure_default_file(path: &Path, contents: &str) {
-    if path.exists() {
-        return;
-    }
-    if let Some(parent) = path.parent()
-        && let Err(error) = std::fs::create_dir_all(parent)
-    {
-        eprintln!("mangania: create {}: {error}", parent.display());
-        return;
-    }
-    if let Err(error) = std::fs::write(path, contents) {
-        eprintln!("mangania: write {}: {error}", path.display());
     }
 }
 
