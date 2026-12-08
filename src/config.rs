@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::export::DEFAULT_EXPORT_NAME;
+
+/// Template written on first launch and embedded in the binary.
+const DEFAULT_CONFIG: &str = include_str!("../config/config.default.toml");
 use crate::storage::atomic_write::atomic_write;
 
 pub const DEFAULT_PREFETCH: usize = 2;
@@ -234,7 +237,7 @@ fn write_default_config(path: &Path) -> io::Result<()> {
         .write(true)
         .create_new(true)
         .open(path)?;
-    file.write_all(Config::default().to_toml().as_bytes())
+    file.write_all(DEFAULT_CONFIG.as_bytes())
 }
 
 fn validate_existing<T: for<'de> Deserialize<'de>>(path: &Path) -> io::Result<()> {
@@ -290,4 +293,14 @@ fn picture_dir() -> Option<PathBuf> {
 
 pub(crate) fn config_path(name: &str) -> Option<PathBuf> {
     config_dir().map(|base| base.join("mangania").join(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Config, DEFAULT_CONFIG};
+
+    #[test]
+    fn default_template_matches_the_generated_file() {
+        assert_eq!(Config::default().to_toml(), DEFAULT_CONFIG);
+    }
 }
