@@ -94,7 +94,6 @@ impl Prefetch {
                 thread::scope(|scope| {
                     let mut handles = Vec::with_capacity(extracted.len());
                     for (page, file, started) in extracted {
-                        let cache = &cache;
                         handles.push((
                             page,
                             started,
@@ -102,7 +101,7 @@ impl Prefetch {
                                 Ok(file) => {
                                     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(
                                         || {
-                                            let image = decode_page(cache, &file)?;
+                                            let image = decode_page(&file)?;
                                             debug_log::log(format_args!(
                                                 "job decode: page={} {}x{} in {:.1}ms",
                                                 page + 1,

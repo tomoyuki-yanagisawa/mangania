@@ -5,7 +5,7 @@ use std::path::Path;
 use image::RgbaImage;
 
 use crate::debug_log;
-use crate::storage::disk_cache::{DiskCache, PageFile};
+use crate::storage::disk_cache::PageFile;
 
 pub fn decode(bytes: &[u8]) -> Result<RgbaImage, String> {
     image::load_from_memory(bytes)
@@ -26,13 +26,13 @@ pub fn decode_file(path: &Path) -> Result<RgbaImage, String> {
 
 /// Decodes a page file. A broken disk-cache file is removed so the next read
 /// re-extracts it; a directory image is left alone.
-pub fn decode_page(cache: &DiskCache, file: &PageFile) -> Result<RgbaImage, String> {
+pub fn decode_page(file: &PageFile) -> Result<RgbaImage, String> {
     match decode_file(&file.path) {
         Ok(image) => Ok(image),
         Err(error) => {
             // `decode_file` already includes the path in its message.
             let message = if file.cached {
-                cache.discard(&file.path);
+                file.discard();
                 format!("cached image is unreadable: {error}")
             } else {
                 error

@@ -25,7 +25,7 @@ fn decode(
 ) -> Result<image::RgbaImage, String> {
     let page = archive.pages[page].clone();
     let file = cache.page_path(archive, &page)?;
-    decode_page(cache, &file)
+    decode_page(&file)
 }
 
 fn cache_files(directory: &Path) -> Vec<PathBuf> {
@@ -174,7 +174,7 @@ fn corrupt_cached_file_is_removed_and_rebuilt_on_next_read() {
     bytes[0] ^= 0xff;
     std::fs::write(&cached.path, bytes).unwrap();
 
-    let error = decode_page(&cache, &cached).unwrap_err();
+    let error = decode_page(&cached).unwrap_err();
     assert!(error.contains("unreadable"), "unexpected error: {error}");
     assert!(!cached.path.exists());
 
@@ -227,7 +227,7 @@ fn directory_pages_are_read_in_place_and_kept_when_undecodable() {
     assert_eq!(file.path, image);
     assert!(!cache.directory().exists());
 
-    let error = decode_page(&cache, &file).unwrap_err();
+    let error = decode_page(&file).unwrap_err();
     assert!(!error.contains("unreadable"), "unexpected error: {error}");
     assert!(image.exists());
 

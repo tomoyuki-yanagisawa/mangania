@@ -22,6 +22,27 @@ pub struct PageFile {
     pub cached: bool,
 }
 
+impl PageFile {
+    /// Removes a cache file that could not be decoded. Directory images are
+    /// left alone.
+    pub fn discard(&self) {
+        if !self.cached {
+            return;
+        }
+        match fs::remove_file(&self.path) {
+            Ok(()) => debug_log::log(format_args!(
+                "disk cache: discarded unreadable {}",
+                self.path.display()
+            )),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => debug_log::log(format_args!(
+                "disk cache: remove {}: {error}",
+                self.path.display()
+            )),
+        }
+    }
+}
+
 impl Default for DiskCache {
     fn default() -> Self {
         Self::new(default_directory())
@@ -72,21 +93,6 @@ impl DiskCache {
 
         self.store(archive, entry, &path, size)?;
         Ok(path)
-    }
-
-    /// Removes a cached file that could not be decoded.
-    pub fn discard(&self, path: &Path) {
-        match fs::remove_file(path) {
-            Ok(()) => debug_log::log(format_args!(
-                "disk cache: discarded unreadable {}",
-                path.display()
-            )),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => debug_log::log(format_args!(
-                "disk cache: remove {}: {error}",
-                path.display()
-            )),
-        }
     }
 
     fn is_valid(&self, path: &Path, size: u64) -> Result<bool, String> {
