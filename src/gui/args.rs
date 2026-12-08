@@ -1,42 +1,46 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use clap::Parser;
+
 /// Arguments for the GUI executable.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Parser, PartialEq, Eq)]
+#[command(
+    name = "mangania",
+    version,
+    about = "View ZIP/CBZ archives and image folders"
+)]
 pub struct Args {
+    /// Archive or image directory to open.
     pub path: Option<PathBuf>,
-    pub help: bool,
 }
 
-pub fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, String> {
-    let mut path = None;
-    let mut help = false;
-
-    for arg in args {
-        match arg.to_str() {
-            Some("--help") | Some("-h") => help = true,
-            _ if path.is_none() => path = Some(PathBuf::from(arg)),
-            _ => return Err(format!("unexpected argument: {}", arg.to_string_lossy())),
-        }
-    }
-
-    Ok(Args { path, help })
+/// Parses arguments for tests and the GUI binary.
+pub fn parse(args: impl Iterator<Item = OsString>) -> Result<Args, clap::Error> {
+    Args::try_parse_from(std::iter::once(OsString::from("mangania")).chain(args))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::parse;
+    use clap::CommandFactory;
+    use clap::error::ErrorKind;
+
+    use super::{Args, parse};
     use std::ffi::OsString;
 
-    fn parse_args(values: &[&str]) -> Result<super::Args, String> {
+    fn parse_args(values: &[&str]) -> Result<Args, clap::Error> {
         parse(values.iter().map(|value| OsString::from(*value)))
+    }
+
+    #[test]
+    fn the_cli_definition_is_valid() {
+        Args::command().debug_assert();
     }
 
     #[test]
     fn parses_a_path() {
         let args = parse_args(&["book.zip"]).unwrap();
         assert_eq!(args.path, Some("book.zip".into()));
-        assert!(!args.help);
     }
 
     #[test]
@@ -53,5 +57,11 @@ mod tests {
     #[test]
     fn rejects_a_second_path() {
         assert!(parse_args(&["a.zip", "b.zip"]).is_err());
+    }
+
+    #[test]
+    fn parses_help() {
+        let error = parse_args(&["--help"]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::DisplayHelp);
     }
 }
