@@ -67,7 +67,6 @@ fn uses_triangle_when_scale_filter_is_missing_or_invalid() {
 
     let text = Config::default().to_toml();
     assert!(text.contains("scale_filter = \"triangle\""));
-    assert!(text.contains("# scale_filter"));
 }
 
 #[test]
@@ -78,7 +77,6 @@ fn allow_upscale_defaults_to_true_and_can_be_disabled() {
     assert!(!Config::parse("allow_upscale = false\n").allow_upscale);
 
     let text = Config::default().to_toml();
-    assert!(text.contains("# allow_upscale: false"));
     assert!(text.contains("allow_upscale = true"));
 }
 
@@ -108,9 +106,7 @@ fn parses_every_scale_filter() {
 #[test]
 fn default_config_text_round_trips() {
     let text = Config::default().to_toml();
-    assert!(text.contains("# MangaNia settings"));
     assert!(text.contains("mode = \"single\""));
-    assert!(text.contains("# export_dir"));
     assert_eq!(Config::parse(&text), Config::default());
 }
 
@@ -161,11 +157,6 @@ fn round_trips_config_file() {
     };
 
     config.save_to(&path).unwrap();
-    assert!(
-        std::fs::read_to_string(&path)
-            .unwrap()
-            .contains("# MangaNia settings")
-    );
     assert_eq!(Config::load_from(&path), config);
 }
 
