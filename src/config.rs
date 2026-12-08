@@ -3,16 +3,12 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::export::DEFAULT_EXPORT_NAME;
 use crate::storage::default_file::create_if_missing;
 
 /// Template written on first launch and embedded in the binary.
 const DEFAULT_CONFIG: &str = include_str!("../config/config.default.toml");
 use crate::storage::atomic_write::atomic_write;
 
-pub const DEFAULT_PREFETCH: usize = 2;
-pub const DEFAULT_CACHE_MB: usize = 256;
-pub const DEFAULT_DECODE_BATCH_SIZE: usize = 2;
 const MAX_DECODE_BATCH_SIZE: usize = 8;
 
 const CONFIG_FILE: &str = "config.toml";
@@ -90,10 +86,9 @@ impl DisplayMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
 pub struct Config {
     pub mode: DisplayMode,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub export_dir: Option<PathBuf>,
     pub export_name: String,
     pub prefetch: usize,
@@ -109,17 +104,7 @@ pub struct Config {
 
 impl Default for Config {
     fn default() -> Self {
-        Self {
-            mode: DisplayMode::Single,
-            export_dir: None,
-            export_name: DEFAULT_EXPORT_NAME.to_string(),
-            prefetch: DEFAULT_PREFETCH,
-            cache_mb: DEFAULT_CACHE_MB,
-            decode_batch_size: DEFAULT_DECODE_BATCH_SIZE,
-            scale_filter: ScaleFilter::default(),
-            debug: false,
-            allow_upscale: true,
-        }
+        Self::parse("")
     }
 }
 
@@ -139,7 +124,7 @@ impl Config {
 
     pub fn load_from(path: &Path) -> Self {
         match std::fs::read_to_string(path) {
-            Ok(text) => match toml::from_str(&text) {
+            Ok(text) => match Self::try_parse(&text) {
                 Ok(config) => config,
                 Err(error) => {
                     eprintln!("mangania: parse config {}: {error}", path.display());
@@ -163,7 +148,7 @@ impl Config {
     }
 
     pub fn save_to(&self, path: &Path) -> io::Result<()> {
-        validate_existing::<Config>(path)?;
+        validate_existing(path)?;
         atomic_write(path, |file| {
             if let Ok(metadata) = std::fs::metadata(path) {
                 file.set_permissions(metadata.permissions())?;
@@ -173,7 +158,17 @@ impl Config {
     }
 
     pub fn parse(text: &str) -> Self {
-        toml::from_str(text).unwrap_or_default()
+        Self::try_parse(text).unwrap_or_default()
+    }
+
+    /// Overlays `text` on the embedded template. Missing keys keep the
+    /// template values.
+    fn try_parse(text: &str) -> Result<Self, toml::de::Error> {
+        let overrides: toml::Table = toml::from_str(text)?;
+        let mut table: toml::Table =
+            toml::from_str(DEFAULT_CONFIG).expect("config/config.default.toml is valid");
+        table.extend(overrides);
+        toml::Value::Table(table).try_into()
     }
 
     pub fn to_toml(&self) -> String {
@@ -228,9 +223,9 @@ impl Config {
     }
 }
 
-fn validate_existing<T: for<'de> Deserialize<'de>>(path: &Path) -> io::Result<()> {
+fn validate_existing(path: &Path) -> io::Result<()> {
     match std::fs::read_to_string(path) {
-        Ok(text) => toml::from_str::<T>(&text)
+        Ok(text) => Config::try_parse(&text)
             .map(|_| ())
             .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
