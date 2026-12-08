@@ -148,11 +148,12 @@ softbuffer のピクセルバッファ
 
 | ファイル | 内容 |
 | --- | --- |
-| `config.toml` | 表示モード、保存先、保存ファイル名、先読み数、メモリキャッシュのページ数と上限、並列デコード数、縮小フィルタ、小さい画像の拡大可否 |
+| `config.toml` | 表示モード、保存先、保存ファイル名、先読み数、メモリキャッシュ上限、並列デコード数、縮小フィルタ、小さい画像の拡大可否 |
 | `keybindings.toml` | キー割り当て |
 | `mouse.toml` | マウス・ホイール割り当て |
 
 - `config.toml`、`keybindings.toml`、`mouse.toml` は初回起動時に既定値で作成します。
+- 既定値のテンプレートはリポジトリの `config/config.default.toml`、`config/keybindings.default.toml`、`config/mouse.default.toml` に置き、`include_str!` でバイナリに埋め込みます。`config.toml` はテンプレートと `Config::default().to_toml()` が一致することをテストします。
 - `config.toml` はコメント付きで生成し、設定画面の代わりに直接編集できるようにします。
 - 設定は可能な限りメニューから変更できるようにし、`config.toml` を永続データとして使います。表示モード・縮小フィルタ・拡大の可否は「表示」メニューから変更でき、そのときに設定全体を保存します。
 - 読み込みに失敗した場合は既定値へフォールバックし、stderr に警告を出します。

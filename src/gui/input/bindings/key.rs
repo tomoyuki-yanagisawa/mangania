@@ -9,26 +9,7 @@ use super::{Action, load_bindings, resolve_bindings};
 
 pub const KEYBINDINGS_FILE: &str = "keybindings.toml";
 
-pub const DEFAULT_KEYBINDINGS: &str = r#"# MangaNia key bindings.
-# Format: "Modifier+Key" (e.g. "Ctrl+S", "Shift+Left").
-# Modifiers: Ctrl, Shift, Alt, Super (Super = Cmd on macOS).
-# An action can have multiple keys. Use [] to disable an action.
-
-[keys]
-next = ["Right"]
-prev = ["Left"]
-first = ["Home"]
-last = ["End"]
-toggle_spread = ["v"]
-single_page = []
-spread_page = []
-mixed_page = []
-toggle_fullscreen = ["F11", "Enter"]
-save_page = ["Ctrl+S", "Cmd+S"]
-quit = ["Escape"]
-next_file = ["6", "Down"]
-prev_file = ["4", "Up"]
-"#;
+pub const DEFAULT_KEYBINDINGS: &str = include_str!("../../../../config/keybindings.default.toml");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum KeyCode {
