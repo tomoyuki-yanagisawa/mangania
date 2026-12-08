@@ -153,7 +153,7 @@ softbuffer のピクセルバッファ
 | `mouse.toml` | マウス・ホイール割り当て |
 
 - `config.toml`、`keybindings.toml`、`mouse.toml` は初回起動時に既定値で作成します。
-- 既定値のテンプレートはリポジトリの `config/config.default.toml`、`config/keybindings.default.toml`、`config/mouse.default.toml` に置き、`include_str!` でバイナリに埋め込みます。`config.toml` はテンプレートと `Config::default().to_toml()` が一致することをテストします。
+- 既定値のテンプレートはリポジトリの `config/config.default.toml`、`config/keybindings.default.toml`、`config/mouse.default.toml` に置き、`include_str!` でバイナリに埋め込みます。一般設定の既定値は `config.default.toml` を読み込んで作り、ユーザー設定で省略された項目もテンプレートの値で補完します。`to_toml()` の出力がテンプレートと一致することもテストします。
 - `config.toml` はコメント付きで生成し、設定画面の代わりに直接編集できるようにします。
 - 設定は可能な限りメニューから変更できるようにし、`config.toml` を永続データとして使います。表示モード・縮小フィルタ・拡大の可否は「表示」メニューから変更でき、そのときに設定全体を保存します。
 - 読み込みに失敗した場合は既定値へフォールバックし、stderr に警告を出します。

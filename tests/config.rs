@@ -1,8 +1,6 @@
 use std::path::PathBuf;
 
-use mangania::config::{
-    Config, DEFAULT_CACHE_MB, DEFAULT_DECODE_BATCH_SIZE, DEFAULT_PREFETCH, DisplayMode, ScaleFilter,
-};
+use mangania::config::{Config, DisplayMode, ScaleFilter};
 
 #[test]
 fn parses_all_config_fields() {
@@ -38,16 +36,16 @@ fn parses_all_config_fields() {
 fn uses_defaults_for_prefetch_and_cache() {
     let config = Config::default();
     assert_eq!(config.mode, DisplayMode::Single);
-    assert_eq!(config.prefetch, DEFAULT_PREFETCH);
-    assert_eq!(config.cache_mb, DEFAULT_CACHE_MB);
-    assert_eq!(config.cache_bytes(), DEFAULT_CACHE_MB * 1024 * 1024);
-    assert_eq!(config.decode_batch_size, DEFAULT_DECODE_BATCH_SIZE);
+    assert_eq!(config.prefetch, 2);
+    assert_eq!(config.cache_mb, 256);
+    assert_eq!(config.cache_bytes(), 256 * 1024 * 1024);
+    assert_eq!(config.decode_batch_size, 2);
     assert!(config.effective_decode_batch_size() >= 1);
-    assert!(config.effective_decode_batch_size() <= DEFAULT_DECODE_BATCH_SIZE);
+    assert!(config.effective_decode_batch_size() <= config.decode_batch_size);
     let empty = Config::parse("");
-    assert_eq!(empty.prefetch, DEFAULT_PREFETCH);
-    assert_eq!(empty.cache_mb, DEFAULT_CACHE_MB);
-    assert_eq!(empty.decode_batch_size, DEFAULT_DECODE_BATCH_SIZE);
+    assert_eq!(empty.prefetch, 2);
+    assert_eq!(empty.cache_mb, 256);
+    assert_eq!(empty.decode_batch_size, 2);
 
     let no_cache = Config::parse("cache_mb = 0\n");
     assert_eq!(no_cache.cache_bytes(), usize::MAX);
