@@ -3,12 +3,11 @@
 use mangania::gui;
 
 const USAGE: &str = "\
-usage: mangania [--prefetch N] [ARCHIVE]
+usage: mangania [ARCHIVE]
 
-  --prefetch N   prefetch depth (2 pages per step except single-page mode)
   --help         show this help
 
-Use mangania-cli for list / check / export / render.";
+Use mangania-cli for list / check / export.";
 
 fn main() {
     let args = match gui::args::parse(std::env::args_os().skip(1)) {
@@ -24,7 +23,7 @@ fn main() {
         return;
     }
 
-    if let Err(error) = gui::run(args.path, args.prefetch) {
+    if let Err(error) = gui::run(args.path) {
         eprintln!("mangania: {error}");
         std::process::exit(1);
     }
