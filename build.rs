@@ -33,7 +33,7 @@ fn main() {
 
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR is set"));
     let icon_path = out_dir.join("mangania.ico");
-    fs::write(&icon_path, render_ico(&tree)).expect("write generated icon");
+    write_icon(&tree, &icon_path);
 
     // The icon embedded in the exe only covers Explorer. The live window needs
     // its own RGBA icon, which winit converts to an HICON.
@@ -46,14 +46,42 @@ fn main() {
         .expect("failed to embed the Windows icon");
 }
 
+fn write_icon(tree: &usvg::Tree, path: &Path) {
+    let mut icons = ico::IconDir::new(ico::ResourceType::Icon);
+    for size in SIZES {
+        let image = icon_image(tree, size);
+        let entry = if size == TASKBAR_ICON_SIZE {
+            ico::IconDirEntry::encode_as_png(&image)
+        } else {
+            ico::IconDirEntry::encode_as_bmp(&image)
+        };
+        icons.add_entry(entry.expect("encode icon frame"));
+    }
+
+    let mut file = fs::File::create(path).expect("create icon");
+    icons.write(&mut file).expect("write icon");
+}
+
+fn icon_image(tree: &usvg::Tree, size: u32) -> ico::IconImage {
+    ico::IconImage::from_rgba_data(size, size, rgba(tree, size))
+}
+
 fn write_rgba(tree: &usvg::Tree, out_dir: &Path, name: &str, size: u32) {
+    fs::write(
+        out_dir.join(format!("mangania-{name}.rgba")),
+        rgba(tree, size),
+    )
+    .expect("write window icon");
+}
+
+fn rgba(tree: &usvg::Tree, size: u32) -> Vec<u8> {
     let pixmap = render_pixmap(tree, size);
     let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     for pixel in pixmap.pixels() {
         let color = pixel.demultiply();
         rgba.extend_from_slice(&[color.red(), color.green(), color.blue(), color.alpha()]);
     }
-    fs::write(out_dir.join(format!("mangania-{name}.rgba")), rgba).expect("write window icon");
+    rgba
 }
 
 fn render_pixmap(tree: &usvg::Tree, size: u32) -> Pixmap {
@@ -65,83 +93,4 @@ fn render_pixmap(tree: &usvg::Tree, size: u32) -> Pixmap {
         &mut pixmap.as_mut(),
     );
     pixmap
-}
-
-fn render_ico(tree: &usvg::Tree) -> Vec<u8> {
-    let frames = SIZES
-        .into_iter()
-        .map(|size| {
-            let pixmap = render_pixmap(tree, size);
-            let data = if size == 256 {
-                pixmap.encode_png().expect("encode 256 px icon")
-            } else {
-                bmp_frame(&pixmap)
-            };
-            (size, data)
-        })
-        .collect::<Vec<_>>();
-
-    ico_file(&frames)
-}
-
-fn bmp_frame(pixmap: &Pixmap) -> Vec<u8> {
-    let size = pixmap.width();
-    let row_len = size as usize;
-    let mask_stride = size.div_ceil(32) * 4;
-    let mut xor = Vec::with_capacity(row_len * row_len * 4);
-    let mut mask = vec![0u8; mask_stride as usize * row_len];
-
-    for (y, row) in pixmap.pixels().chunks_exact(row_len).rev().enumerate() {
-        for (x, pixel) in row.iter().enumerate() {
-            let color = pixel.demultiply();
-            xor.extend_from_slice(&[color.blue(), color.green(), color.red(), color.alpha()]);
-            if pixel.alpha() == 0 {
-                mask[y * mask_stride as usize + x / 8] |= 0x80 >> (x % 8);
-            }
-        }
-    }
-
-    let image_size = (xor.len() + mask.len()) as u32;
-    let mut frame = Vec::with_capacity(40 + image_size as usize);
-    frame.extend_from_slice(&40u32.to_le_bytes());
-    frame.extend_from_slice(&(size as i32).to_le_bytes());
-    frame.extend_from_slice(&((size * 2) as i32).to_le_bytes());
-    frame.extend_from_slice(&1u16.to_le_bytes());
-    frame.extend_from_slice(&32u16.to_le_bytes());
-    frame.extend_from_slice(&0u32.to_le_bytes());
-    frame.extend_from_slice(&image_size.to_le_bytes());
-    frame.extend_from_slice(&[0u8; 16]);
-    frame.extend_from_slice(&xor);
-    frame.extend_from_slice(&mask);
-    frame
-}
-
-fn ico_file(frames: &[(u32, Vec<u8>)]) -> Vec<u8> {
-    let mut file = Vec::new();
-    file.extend_from_slice(&0u16.to_le_bytes());
-    file.extend_from_slice(&1u16.to_le_bytes());
-    file.extend_from_slice(&(frames.len() as u16).to_le_bytes());
-
-    let mut offset = 6 + frames.len() * 16;
-    let mut offsets = Vec::with_capacity(frames.len());
-    for (_, data) in frames {
-        offset = (offset + 3) & !3;
-        offsets.push(offset);
-        offset += data.len();
-    }
-
-    for ((size, data), offset) in frames.iter().zip(&offsets) {
-        let edge = if *size == 256 { 0 } else { *size as u8 };
-        file.extend_from_slice(&[edge, edge, 0, 0]);
-        file.extend_from_slice(&1u16.to_le_bytes());
-        file.extend_from_slice(&32u16.to_le_bytes());
-        file.extend_from_slice(&(data.len() as u32).to_le_bytes());
-        file.extend_from_slice(&(*offset as u32).to_le_bytes());
-    }
-
-    for ((_, data), offset) in frames.iter().zip(&offsets) {
-        file.resize(*offset, 0);
-        file.extend_from_slice(data);
-    }
-    file
 }

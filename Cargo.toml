@@ -49,5 +49,6 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 dirs = "7.0.0"
 
 [build-dependencies]
+ico = "0.6.0"
 resvg = { version = "0.50.0", default-features = false }
 winresource = "0.1.34"
