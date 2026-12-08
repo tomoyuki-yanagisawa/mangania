@@ -249,6 +249,7 @@ prev_file = ["4", "Up"]
 ```toml
 wheel_threshold = 50.0
 double_click_ms = 500
+click_debounce_ms = 0
 
 [bindings]
 next = ["left", "wheel_down"]
@@ -262,6 +263,7 @@ save_page = ["double_left"]
 - ダブルクリックは `double_left`、`double_right`、`double_middle`、`double_back`、`double_forward` です。
 - `wheel_threshold` は1ページ送りに必要なスクロール量です（既定 `50.0`）。
 - `double_click_ms` はダブルクリックと判定する時間です（既定 `500`）。
+- `click_debounce_ms` は同じボタンの連続した押下を無視する時間です（既定 `0` = 無効）。ダブルクリックの割り当てに関係なく、すべてのボタンに適用します。最初の押下は常に受け付け、`double_click_ms` より十分小さな値を指定してください。
 - ダブルクリックが割り当てられたボタンでは、シングルクリックの動作を `double_click_ms` の間待ってから実行します。これにより、ダブルクリック時にシングルクリックの動作（ページ送りなど）が先に実行されません。
 - アクション名は `keybindings.toml` と同じです。1つのアクションに複数指定でき、`[]` で無効化できます。
 - 既存の `mouse.toml` の `double_click_ms` は自動で変更されません。既定値を変えるには `500` に編集するか、ファイルを削除して再生成してください。

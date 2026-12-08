@@ -88,6 +88,7 @@ prev_file = ["4", "Up"]
 ```toml
 wheel_threshold = 50.0
 double_click_ms = 500
+click_debounce_ms = 0
 
 [bindings]
 next = ["left", "wheel_down"]
@@ -104,6 +105,7 @@ save_page = ["double_left"]
 - `wheel_threshold` はホイールで1ページ送りするために必要な移動量。
 - ダブルクリックの判定距離は 10px。
 - `double_click_ms` の既定は 500。
+- `click_debounce_ms` は同じボタンの連続した押下を無視する時間。既定は 0（無効）。ダブルクリックの割り当てに関係なく全ボタンに適用し、最初の押下は常に受け付ける。`double_click_ms` より十分小さくする。
 - 既存の `mouse.toml` の `double_click_ms` は自動で変更されない。既定値に揃えるには 500 に編集するか、ファイルを削除して再生成する。
 
 ## 3. ファイルとディレクトリ
