@@ -212,6 +212,22 @@ fn opens_only_direct_image_files_in_a_directory() {
 }
 
 #[test]
+fn reports_a_zip_without_images() {
+    let path = common::temp_zip(&[("notes.txt", b"notes")]);
+
+    let error = match Entry::open(&path) {
+        Ok(_) => panic!("archive without images opened"),
+        Err(error) => error,
+    };
+    assert!(
+        error.contains("no supported images"),
+        "unexpected error: {error}"
+    );
+
+    common::cleanup(&path);
+}
+
+#[test]
 fn reports_a_directory_without_images() {
     let directory = common::temp_dir();
     std::fs::write(directory.join("notes.txt"), b"notes").unwrap();
