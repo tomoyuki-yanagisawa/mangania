@@ -29,11 +29,11 @@ use crate::render::viewer::Viewer;
 
 use self::{event::UserEvent, window::Window};
 
-pub fn run(path: Option<PathBuf>, prefetch: Option<usize>) -> Result<(), Box<dyn Error>> {
+pub fn run(path: Option<PathBuf>) -> Result<(), Box<dyn Error>> {
     let event_loop = crate::gui::platform::event_loop_builder().build()?;
     event_loop.set_control_flow(ControlFlow::Wait);
     let proxy = event_loop.create_proxy();
-    event_loop.run_app(&mut App::new(path, prefetch, proxy))?;
+    event_loop.run_app(&mut App::new(path, proxy))?;
     Ok(())
 }
 
@@ -59,11 +59,7 @@ struct App {
 }
 
 impl App {
-    fn new(
-        initial_path: Option<PathBuf>,
-        prefetch: Option<usize>,
-        proxy: EventLoopProxy<UserEvent>,
-    ) -> Self {
+    fn new(initial_path: Option<PathBuf>, proxy: EventLoopProxy<UserEvent>) -> Self {
         let config = Config::load();
         if config.debug
             && let Some(path) = crate::config::config_path("debug.log")
@@ -84,7 +80,7 @@ impl App {
             config.allow_upscale,
             config.debug
         ));
-        let depth = prefetch.unwrap_or(config.prefetch);
+        let depth = config.prefetch;
         debug_log::log(format_args!("prefetch depth: {depth}"));
         debug_log::log(format_args!(
             "decode batch size: {}",

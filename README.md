@@ -18,8 +18,6 @@
 ```sh
 cargo run --release -- path/to/book.zip
 cargo run --release -- path/to/image-folder
-# 先読み数を指定する場合（config.toml の prefetch を上書き。単ページ表示はページ数、見開き・混合表示は2ページ単位）
-cargo run --release -- --prefetch 4 path/to/book.zip
 ```
 
 引数なしで起動した場合は空のウィンドウが開きます。ZIP または画像フォルダをウィンドウへドラッグ＆ドロップすると読み込みます。画像フォルダは選択したフォルダ直下の画像だけを読みます。サブフォルダを読むときは、そのフォルダを開き直してください。
@@ -169,7 +167,7 @@ allow_upscale = true
 - `mode` は表示モードです。`single`（単ページ表示）、`spread`（見開き表示）、`mixed`（混合表示）のいずれかで、省略時は `single` です。以前の `spread = true/false` は使われません。
 - `export_dir` は保存先ディレクトリです。`~` を展開します。省略時は `~/Pictures/MangaNia` です。
 - `export_name` は保存ファイル名のテンプレートです。省略時は `{book}_{page:03}` です。
-- `prefetch` は先読みする段数です（単ページ表示ではページ数、見開き・混合表示では2ページ単位）。省略時は 2 です。`--prefetch` を指定した場合は CLI が優先されます。
+- `prefetch` は先読みする段数です（単ページ表示ではページ数、見開き・混合表示では2ページ単位）。省略時は 2 です。
 - `cache_mb` はメモリキャッシュの上限（MiB）です。省略時は 256、`0` は無制限です。上限に達した時点で、現在ページから遠い画像を破棄します。各ページは表示サイズの画像を1枚だけ持ちます。
 - `decode_batch_size` は並列デコードするページ数です。省略時は 2、`0` は1ページずつ（直列）です。利用可能なコア数と上限8でクランプされます。増やすとフル解像度画像を同時に保持するため、メモリ使用量が増えます。
 - `scale_filter` は縮小アルゴリズムです。`nearest` / `triangle` / `hamming` / `catmull_rom` / `mitchell` / `gaussian` / `lanczos3` のいずれかで、省略時は `triangle` です。不正な値は既定値に戻ります。
