@@ -77,10 +77,7 @@ fn plan(
         if !pages.contains(index + 1) {
             continue;
         }
-        let page = entry
-            .page(index)
-            .cloned()
-            .ok_or_else(|| io::Error::other("page out of range"))?;
+        let page = entry.pages()[index].clone();
         let output = export::output_path(entry, index, &page, output_dir, template);
         if !seen.insert(output.clone()) {
             return Err(io::Error::other(format!(
