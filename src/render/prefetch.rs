@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use image::RgbaImage;
 
-use crate::archive::{Archive, Page};
+use crate::archive::Archive;
 use crate::debug_log;
 use crate::render::decode::decode_page;
 use crate::storage::disk_cache::DiskCache;
@@ -36,15 +36,16 @@ pub struct Prefetch {
 impl Prefetch {
     /// Spawns one queue worker. Up to `batch_size` pages are extracted
     /// sequentially, then decoded in parallel with scoped threads.
-    /// `pages` is the display-ordered index for `archive`.
+    ///
+    /// The worker uses the display-ordered page list from `archive`.
     pub fn start(
         mut archive: Archive,
-        pages: Arc<[Page]>,
         cache: DiskCache,
         batch_size: usize,
         notify: impl Fn() -> bool + Send + 'static,
     ) -> Self {
         let batch_size = batch_size.max(1);
+        let pages = Arc::clone(&archive.pages);
         let shared = Arc::new(Shared {
             queue: Mutex::new(Queue {
                 jobs: VecDeque::new(),
