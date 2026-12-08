@@ -41,12 +41,10 @@ pub fn export(
             println!("skip {} (exists)", job.output.display());
             continue;
         }
-        match export::save_page(
-            &mut entry, job.index, &job.page, output_dir, template, cache,
-        ) {
-            Ok(path) => {
+        match export::save_page(&mut entry, &job.page, &job.output, cache) {
+            Ok(()) => {
                 written += 1;
-                println!("wrote {}", path.display());
+                println!("wrote {}", job.output.display());
             }
             Err(error) => {
                 failed += 1;
