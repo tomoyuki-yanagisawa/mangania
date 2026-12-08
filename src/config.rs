@@ -172,24 +172,7 @@ impl Config {
     }
 
     pub fn to_toml(&self) -> String {
-        let mut text = String::from(concat!(
-            "# MangaNia settings\n",
-            "# mode: single = 単ページ表示, spread = 見開き表示, mixed = 混合表示\n",
-            "# export_dir: 省略時は OS のピクチャフォルダ/MangaNia\n",
-            "# export_name: {book}, {page}, {page:03}, {name} が使えます\n",
-            "# prefetch: 先読みする段数（単ページ表示はページ数、見開き・混合表示は2ページ単位）\n",
-            "# cache_mb: メモリキャッシュ上限（MiB）。0 は無制限\n",
-            "# decode_batch_size: 並列デコードするページ数。0 は1ページずつ\n",
-            "# scale_filter: nearest / triangle / hamming / catmull_rom / mitchell / gaussian / lanczos3\n",
-            "# debug: true で debug.log にログを出力\n",
-            "# allow_upscale: false にすると画面より小さい画像を拡大しない\n",
-            "\n",
-        ));
-        text.push_str(&toml::to_string(self).unwrap_or_default());
-        if self.export_dir.is_none() {
-            text.push_str("\n# export_dir = \"~/Pictures/MangaNia\"\n");
-        }
-        text
+        toml::to_string(self).unwrap_or_default()
     }
 
     pub fn resolved_export_dir(&self) -> PathBuf {
@@ -276,14 +259,4 @@ fn picture_dir() -> Option<PathBuf> {
 
 pub(crate) fn config_path(name: &str) -> Option<PathBuf> {
     config_dir().map(|base| base.join("mangania").join(name))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Config, DEFAULT_CONFIG};
-
-    #[test]
-    fn default_template_matches_the_generated_file() {
-        assert_eq!(Config::default().to_toml(), DEFAULT_CONFIG);
-    }
 }

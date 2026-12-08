@@ -150,7 +150,7 @@ ZIP 内の画像エントリは、専用のディスクキャッシュへ展開�
 - Windows: `%APPDATA%\mangania\config.toml`
 - Linux: `$XDG_CONFIG_HOME/mangania/config.toml`（未設定時は `~/.config/mangania/config.toml`）
 
-`config.toml` は初回起動時に既定値で作成されます。コメント付きなので、そのまま編集して次回起動時に反映できます。既定値はリポジトリの `config/config.default.toml` にあり、バイナリに埋め込まれています。キーとマウスの既定値も `config/keybindings.default.toml`、`config/mouse.default.toml` です。
+`config.toml` は初回起動時にコメント付きの既定値で作成されます。そのまま編集して次回起動時に反映できます。メニューから設定を変更して保存すると、値だけの TOML になります。既定値はリポジトリの `config/config.default.toml` にあり、バイナリに埋め込まれています。キーとマウスの既定値も `config/keybindings.default.toml`、`config/mouse.default.toml` です。
 
 ```toml
 mode = "single"

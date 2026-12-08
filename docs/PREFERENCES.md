@@ -123,7 +123,7 @@ save_page = ["double_left"]
 | `keybindings.toml` | 初回起動時 |
 | `mouse.toml` | 初回起動時 |
 
-`config.toml` はコメント付きで生成され、そのまま編集できる。既定の保存先は `~/Pictures/MangaNia`。出力先がなければ作成する。
+`config.toml` は初回起動時にコメント付きで生成され、そのまま編集できる。メニューから保存すると値だけの TOML になる。既定の保存先は `~/Pictures/MangaNia`。出力先がなければ作成する。
 
 ZIP の展開済みページのディスクキャッシュ:
 
