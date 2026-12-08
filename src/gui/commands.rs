@@ -16,10 +16,7 @@ impl App {
     pub(super) fn set_mode(&mut self, mode: DisplayMode) {
         self.scroll = 0.0;
         self.config.mode = mode;
-        self.config.save();
         self.status = None;
-        #[cfg(any(target_os = "windows", target_os = "macos"))]
-        self.sync_menu();
 
         if let Some(viewer) = self.viewer.as_mut() {
             if mode == DisplayMode::Spread {
@@ -27,28 +24,31 @@ impl App {
             }
             viewer.prefetch.clear_pending();
         }
-        // Display images are sized for the mode, so switching it invalidates
-        // the page cache.
+        self.apply_display_settings();
+    }
+
+    /// Persists display settings and rebuilds the menu, viewport, and frame.
+    ///
+    /// Display images are sized for these settings, so `sync_viewport` also
+    /// clears the page cache and requests the visible pages again.
+    fn apply_display_settings(&mut self) {
+        self.config.save();
         self.sync_viewport();
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        self.sync_menu();
         self.refresh();
     }
 
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     fn set_scale_filter(&mut self, filter: ScaleFilter) {
         self.config.scale_filter = filter;
-        self.config.save();
-        self.sync_viewport();
-        self.sync_menu();
-        self.refresh();
+        self.apply_display_settings();
     }
 
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     fn set_allow_upscale(&mut self, allow_upscale: bool) {
         self.config.allow_upscale = allow_upscale;
-        self.config.save();
-        self.sync_viewport();
-        self.sync_menu();
-        self.refresh();
+        self.apply_display_settings();
     }
 
     pub(super) fn set_fullscreen(&mut self, fullscreen: bool) {
