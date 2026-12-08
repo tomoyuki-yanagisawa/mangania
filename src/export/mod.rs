@@ -33,14 +33,15 @@ pub fn save_viewed_page(
         })
         .cloned()
         .ok_or_else(|| format!("selected page is no longer available: {}", selected.name))?;
-    save_page(
-        &mut entry,
+    let output = output_path(
+        &entry,
         index,
         &page,
         &config.resolved_export_dir(),
         template(config),
-        cache,
-    )
+    );
+    save_page(&mut entry, &page, &output, cache)?;
+    Ok(output)
 }
 
 /// The output path for one page, before anything is written.
@@ -56,23 +57,17 @@ pub fn output_path(
     output_dir.join(format!("{stem}.{}", name::extension(&page.name)))
 }
 
-/// Writes one page of an already-open archive into `output_dir`.
-///
-/// `index` is the zero-based display index, used for `{page}`. The file keeps
-/// the entry's extension and contains the original bytes.
+/// Writes one page of an already-open archive to `output`, which
+/// [`output_path`] computed.
 pub fn save_page(
     entry: &mut Entry,
-    index: usize,
     page: &Page,
-    output_dir: &Path,
-    template: &str,
+    output: &Path,
     cache: &DiskCache,
-) -> Result<PathBuf, String> {
-    let output = output_path(entry, index, page, output_dir, template);
+) -> Result<(), String> {
     let source = cache.page_path(&mut entry.archive, page)?.path;
-    copy::copy_page(&source, &output)
-        .map_err(|error| format!("copy {} to {}: {error}", source.display(), output.display()))?;
-    Ok(output)
+    copy::copy_page(&source, output)
+        .map_err(|error| format!("copy {} to {}: {error}", source.display(), output.display()))
 }
 
 fn template(config: &Config) -> &str {

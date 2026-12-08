@@ -16,7 +16,9 @@ fn save_first(
 ) -> Result<PathBuf, String> {
     let mut entry = Entry::open(archive)?;
     let page = entry.page(0).cloned().ok_or("page out of range")?;
-    export::save_page(&mut entry, 0, &page, out_dir, template, cache)
+    let output = export::output_path(&entry, 0, &page, out_dir, template);
+    export::save_page(&mut entry, &page, &output, cache)?;
+    Ok(output)
 }
 
 #[test]
@@ -113,8 +115,10 @@ fn saves_several_pages_from_one_open_archive() {
     let mut entry = Entry::open(&path).unwrap();
     let pages: Vec<_> = entry.pages().to_vec();
 
-    let first = export::save_page(&mut entry, 0, &pages[0], &out, "{page:03}", &cache).unwrap();
-    let second = export::save_page(&mut entry, 1, &pages[1], &out, "{page:03}", &cache).unwrap();
+    let first = export::output_path(&entry, 0, &pages[0], &out, "{page:03}");
+    let second = export::output_path(&entry, 1, &pages[1], &out, "{page:03}");
+    export::save_page(&mut entry, &pages[0], &first, &cache).unwrap();
+    export::save_page(&mut entry, &pages[1], &second, &cache).unwrap();
 
     assert_eq!(first, out.join("001.png"));
     assert_eq!(second, out.join("002.png"));
