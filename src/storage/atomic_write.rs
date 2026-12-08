@@ -1,24 +1,14 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, File};
 use std::io;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::Path;
 
-static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+use tempfile::{Builder, NamedTempFile};
 
-/// Creates a new file in `parent` without replacing an existing one.
+/// Creates a temporary file in `parent` without replacing an existing one.
 ///
 /// `prefix` keeps different callers' temporary files distinguishable.
-pub(crate) fn create_temp(parent: &Path, prefix: &str) -> io::Result<(PathBuf, File)> {
-    for _ in 0..16 {
-        let id = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-        let path = parent.join(format!("{prefix}{}-{id}.tmp", std::process::id()));
-        match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(file) => return Ok((path, file)),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error),
-        }
-    }
-    Err(io::Error::other("could not create a unique temporary file"))
+pub(crate) fn create_temp(parent: &Path, prefix: &str) -> io::Result<NamedTempFile> {
+    Builder::new().prefix(prefix).tempfile_in(parent)
 }
 
 /// Replaces `path` only after writing and syncing a file in the same directory.
@@ -31,14 +21,10 @@ pub(crate) fn atomic_write(
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
     fs::create_dir_all(parent)?;
-    let (temp, mut file) = create_temp(parent, ".mangania-")?;
-    let result = write(&mut file).and_then(|()| file.sync_all());
-    drop(file);
-    let result = result.and_then(|()| fs::rename(&temp, path));
-    if result.is_err() {
-        let _ = fs::remove_file(temp);
-    }
-    result
+    let mut temp = create_temp(parent, ".mangania-")?;
+    write(temp.as_file_mut())?;
+    temp.as_file().sync_all()?;
+    temp.persist(path).map(|_| ()).map_err(|error| error.error)
 }
 
 #[cfg(test)]
