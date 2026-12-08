@@ -71,13 +71,14 @@ single_page = []
 spread_page = []
 mixed_page = []
 toggle_fullscreen = ["F11", "Enter"]
-save_page = ["Ctrl+S", "Cmd+S"]
+save_page = ["Ctrl+S", "Super+S"]
 quit = ["Escape"]
 next_file = ["6", "Down"]
 prev_file = ["4", "Up"]
 ```
 
-- 修飾キーは `Ctrl` / `Shift` / `Alt` / `Super`（macOS の Cmd）。
+- 修飾キーは `Ctrl` / `Shift` / `Alt` / `Super`（macOS の Cmd）。別名（`Cmd`、`Option` など）は使わない。
+- 名前付きキーの別名（`Return`、`Esc`、`PgUp` など）は使わない。`+` キーは `Plus` と書く。
 - 文字キーは大文字小文字を区別しない。
 - 修飾キーは完全一致で判定する。
 - 1アクションに複数キーを指定できる。`[]` で無効化できる。
