@@ -81,6 +81,11 @@ fn rejects_an_unknown_command() {
 
 #[test]
 fn parses_help() {
-    let command = parse_args(&["export", "--help"]).unwrap();
+    let command = parse_args(&["--help"]).unwrap();
     assert_eq!(command, Command::Help);
+}
+
+#[test]
+fn requires_the_archive_before_export_options() {
+    assert!(parse_args(&["export", "--out", "out", "book.zip"]).is_err());
 }

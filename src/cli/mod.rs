@@ -31,26 +31,18 @@ pub struct ExportArgs {
 }
 
 /// Parses exactly one subcommand. The GUI has its own parser in `gui::args`.
-pub fn parse(args: impl Iterator<Item = OsString>) -> Result<Command, String> {
-    let mut rest = Vec::new();
-    for arg in args {
-        match arg.to_str() {
-            Some("--help") | Some("-h") => return Ok(Command::Help),
-            _ => rest.push(arg),
-        }
-    }
-
-    let mut rest = rest.into_iter();
-    let first = rest.next().ok_or("COMMAND is required; try --help")?;
+pub fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
+    let first = args.next().ok_or("COMMAND is required; try --help")?;
     let name = first.to_str().ok_or("COMMAND must be UTF-8")?;
     match name {
+        "--help" | "-h" => Ok(Command::Help),
         "list" => Ok(Command::List {
-            path: one_path(rest)?,
+            path: one_path(args)?,
         }),
         "check" => Ok(Command::Check {
-            path: one_path(rest)?,
+            path: one_path(args)?,
         }),
-        "export" => Ok(Command::Export(export_args(rest)?)),
+        "export" => Ok(Command::Export(export_args(args)?)),
         _ => Err(format!("unknown command: {name}; try --help")),
     }
 }
@@ -64,7 +56,7 @@ fn one_path(mut rest: impl Iterator<Item = OsString>) -> Result<PathBuf, String>
 }
 
 fn export_args(mut rest: impl Iterator<Item = OsString>) -> Result<ExportArgs, String> {
-    let mut path = None;
+    let path = PathBuf::from(rest.next().ok_or("ARCHIVE path is required")?);
     let mut output = None;
     let mut pages = Pages::all();
     let mut name = DEFAULT_EXPORT_NAME.to_string();
@@ -86,13 +78,12 @@ fn export_args(mut rest: impl Iterator<Item = OsString>) -> Result<ExportArgs, S
                 name = value.to_str().ok_or("--name must be UTF-8")?.to_string();
             }
             Some("--force") => force = true,
-            _ if path.is_none() => path = Some(PathBuf::from(arg)),
             _ => return Err(format!("unexpected argument: {}", arg.to_string_lossy())),
         }
     }
 
     Ok(ExportArgs {
-        path: path.ok_or("ARCHIVE path is required")?,
+        path,
         output: output.ok_or("--out is required")?,
         pages,
         name,
