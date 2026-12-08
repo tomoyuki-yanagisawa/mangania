@@ -50,7 +50,6 @@ fn frame_for_mode(
         layout_for(mode, has_next, current, next),
         right,
         left,
-        !has_next || next.is_some(),
         next_failed,
     )
 }

@@ -135,9 +135,11 @@ enum Layout {
     /// One page in the middle of the window.
     Single,
     /// Two cells with the current page on the right; the left cell is blank.
-    BlankLeft,
+    RightOnly,
     /// Two cells with the next page on the left and the current page on the right.
     Spread,
+    /// Mixed mode needs the next page's orientation to choose a layout.
+    WaitingForNext,
 }
 
 pub(crate) struct Viewer {
@@ -391,12 +393,10 @@ impl Viewer {
             return Frame::Loading;
         };
         let next = self.current + 1;
-        let has_next = next < self.pages.len();
         frame_for(
             self.layout(),
             right,
             self.cache.get(next),
-            !has_next || self.orientation(next).is_some(),
             self.error(next).is_some(),
         )
     }
@@ -405,29 +405,21 @@ impl Viewer {
 /// Chooses the frame for `layout` once the current page image `right` is
 /// cached.
 ///
-/// `left` is the cached next page, `next_known` says whether no next page
-/// remains or its orientation is known, and `next_failed` says whether the next
+/// `left` is the cached next page and `next_failed` says whether the next
 /// page failed to decode or to fit. A failed page ends the wait; a rejected
 /// prefetch does not, because the page is requested again when it is visible.
 fn frame_for(
     layout: Layout,
     right: Arc<RgbaImage>,
     left: Option<Arc<RgbaImage>>,
-    next_known: bool,
     next_failed: bool,
 ) -> Frame {
     match layout {
         Layout::Single => Frame::Single(right),
         Layout::Spread => spread_frame(right, left, next_failed),
-        Layout::BlankLeft => {
-            if next_known || next_failed {
-                Frame::RightOnly(right)
-            } else {
-                // Mixed mode still has to learn whether the next page is
-                // portrait before the left cell can be left blank for good.
-                Frame::Loading
-            }
-        }
+        Layout::RightOnly => Frame::RightOnly(right),
+        Layout::WaitingForNext if next_failed => Frame::RightOnly(right),
+        Layout::WaitingForNext => Frame::Loading,
     }
 }
 
@@ -444,16 +436,20 @@ fn layout_for(
             if has_next {
                 Layout::Spread
             } else {
-                Layout::BlankLeft
+                Layout::RightOnly
             }
         }
         DisplayMode::Mixed => {
             if current != Some(Orientation::Portrait) {
                 Layout::Single
-            } else if has_next && next == Some(Orientation::Portrait) {
-                Layout::Spread
+            } else if !has_next {
+                Layout::RightOnly
             } else {
-                Layout::BlankLeft
+                match next {
+                    Some(Orientation::Portrait) => Layout::Spread,
+                    Some(_) => Layout::RightOnly,
+                    None => Layout::WaitingForNext,
+                }
             }
         }
     }
