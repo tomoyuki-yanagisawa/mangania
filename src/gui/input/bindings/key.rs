@@ -30,10 +30,10 @@ impl KeyChord {
         let mut modifiers = ModifiersState::empty();
         for token in modifier_tokens {
             let modifier = match token.to_ascii_lowercase().as_str() {
-                "ctrl" | "control" => ModifiersState::CONTROL,
+                "ctrl" => ModifiersState::CONTROL,
                 "shift" => ModifiersState::SHIFT,
-                "alt" | "option" | "opt" => ModifiersState::ALT,
-                "super" | "cmd" | "command" | "meta" | "win" => ModifiersState::SUPER,
+                "alt" => ModifiersState::ALT,
+                "super" => ModifiersState::SUPER,
                 _ => return None,
             };
             modifiers |= modifier;
@@ -64,22 +64,6 @@ fn modifier_mask() -> ModifiersState {
 }
 
 fn split_chord(text: &str) -> Option<Vec<&str>> {
-    let text = text.trim();
-    if text.is_empty() {
-        return None;
-    }
-    if text == "+" {
-        return Some(vec!["+"]);
-    }
-    if let Some(prefix) = text.strip_suffix("++") {
-        let mut parts: Vec<&str> = prefix
-            .split('+')
-            .map(str::trim)
-            .filter(|part| !part.is_empty())
-            .collect();
-        parts.push("+");
-        return Some(parts);
-    }
     let parts: Vec<&str> = text
         .split('+')
         .map(str::trim)
@@ -102,21 +86,21 @@ fn parse_key(token: &str) -> Option<KeyCode> {
 
 fn named_key(name: &str) -> Option<NamedKey> {
     Some(match name {
-        "left" | "arrowleft" => NamedKey::ArrowLeft,
-        "right" | "arrowright" => NamedKey::ArrowRight,
-        "up" | "arrowup" => NamedKey::ArrowUp,
-        "down" | "arrowdown" => NamedKey::ArrowDown,
+        "left" => NamedKey::ArrowLeft,
+        "right" => NamedKey::ArrowRight,
+        "up" => NamedKey::ArrowUp,
+        "down" => NamedKey::ArrowDown,
         "home" => NamedKey::Home,
         "end" => NamedKey::End,
-        "pageup" | "pgup" => NamedKey::PageUp,
-        "pagedown" | "pgdn" => NamedKey::PageDown,
-        "escape" | "esc" => NamedKey::Escape,
-        "space" | "spacebar" => NamedKey::Space,
-        "enter" | "return" => NamedKey::Enter,
+        "pageup" => NamedKey::PageUp,
+        "pagedown" => NamedKey::PageDown,
+        "escape" => NamedKey::Escape,
+        "space" => NamedKey::Space,
+        "enter" => NamedKey::Enter,
         "tab" => NamedKey::Tab,
         "backspace" => NamedKey::Backspace,
-        "delete" | "del" => NamedKey::Delete,
-        "insert" | "ins" => NamedKey::Insert,
+        "delete" => NamedKey::Delete,
+        "insert" => NamedKey::Insert,
         "f1" => NamedKey::F1,
         "f2" => NamedKey::F2,
         "f3" => NamedKey::F3,
@@ -212,5 +196,32 @@ impl KeyBindings {
             .iter()
             .find(|(chord, _)| chord.matches(key, modifiers))
             .map(|(_, action)| *action)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::KeyChord;
+
+    #[test]
+    fn accepts_canonical_names() {
+        for chord in ["Enter", "Super+S", "Ctrl+Plus", "PageDown", "Space"] {
+            assert!(KeyChord::parse(chord).is_some(), "{chord}");
+        }
+    }
+
+    #[test]
+    fn rejects_removed_aliases() {
+        for chord in [
+            "Return",
+            "Esc",
+            "PgUp",
+            "Cmd+S",
+            "Option+Left",
+            "Ctrl++",
+            "+",
+        ] {
+            assert!(KeyChord::parse(chord).is_none(), "{chord}");
+        }
     }
 }
