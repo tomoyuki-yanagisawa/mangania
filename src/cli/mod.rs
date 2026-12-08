@@ -9,84 +9,78 @@ mod pages;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use clap::{Args as ClapArgs, Parser, Subcommand};
+
 use crate::export::DEFAULT_EXPORT_NAME;
 
 pub use pages::Pages;
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum Command {
-    List { path: PathBuf },
-    Check { path: PathBuf },
-    Export(ExportArgs),
-    Help,
+#[derive(Debug, Parser)]
+#[command(
+    name = "mangania-cli",
+    version,
+    about = "Inspect and export MangaNia archives"
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Subcommand, PartialEq, Eq)]
+pub enum Command {
+    /// Print indexed pages in display order.
+    List {
+        /// Archive or image directory.
+        archive: PathBuf,
+    },
+    /// Decode every page and report errors.
+    Check {
+        /// Archive or image directory.
+        archive: PathBuf,
+    },
+    /// Write pages as image files with their original bytes.
+    Export(ExportArgs),
+}
+
+#[derive(Debug, ClapArgs, PartialEq, Eq)]
 pub struct ExportArgs {
-    pub path: PathBuf,
-    pub output: PathBuf,
-    pub pages: Pages,
+    /// Archive or image directory.
+    pub archive: PathBuf,
+    /// Output directory.
+    #[arg(long)]
+    pub out: PathBuf,
+    /// Pages to export: N or N-M (1-based). Defaults to all pages.
+    #[arg(long, value_parser = Pages::parse)]
+    pub pages: Option<Pages>,
+    /// Output name template.
+    #[arg(long, default_value = DEFAULT_EXPORT_NAME)]
     pub name: String,
+    /// Overwrite existing files.
+    #[arg(long)]
     pub force: bool,
 }
 
-/// Parses exactly one subcommand. The GUI has its own parser in `gui::args`.
-pub fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Command, String> {
-    let first = args.next().ok_or("COMMAND is required; try --help")?;
-    let name = first.to_str().ok_or("COMMAND must be UTF-8")?;
-    match name {
-        "--help" | "-h" => Ok(Command::Help),
-        "list" => Ok(Command::List {
-            path: one_path(args)?,
-        }),
-        "check" => Ok(Command::Check {
-            path: one_path(args)?,
-        }),
-        "export" => Ok(Command::Export(export_args(args)?)),
-        _ => Err(format!("unknown command: {name}; try --help")),
+impl ExportArgs {
+    /// The requested pages, or every page when `--pages` is omitted.
+    pub fn pages(&self) -> Pages {
+        self.pages.unwrap_or_else(Pages::all)
     }
 }
 
-fn one_path(mut rest: impl Iterator<Item = OsString>) -> Result<PathBuf, String> {
-    let path = rest.next().ok_or("ARCHIVE path is required")?;
-    if let Some(extra) = rest.next() {
-        return Err(format!("unexpected argument: {}", extra.to_string_lossy()));
-    }
-    Ok(PathBuf::from(path))
+/// Parses arguments for tests and the CLI binary.
+pub fn parse(args: impl Iterator<Item = OsString>) -> Result<Command, clap::Error> {
+    Cli::try_parse_from(std::iter::once(OsString::from("mangania-cli")).chain(args))
+        .map(|cli| cli.command)
 }
 
-fn export_args(mut rest: impl Iterator<Item = OsString>) -> Result<ExportArgs, String> {
-    let path = PathBuf::from(rest.next().ok_or("ARCHIVE path is required")?);
-    let mut output = None;
-    let mut pages = Pages::all();
-    let mut name = DEFAULT_EXPORT_NAME.to_string();
-    let mut force = false;
+#[cfg(test)]
+mod tests {
+    use clap::CommandFactory;
 
-    while let Some(arg) = rest.next() {
-        match arg.to_str() {
-            Some("--out") => {
-                output = Some(PathBuf::from(
-                    rest.next().ok_or("--out requires a directory")?,
-                ));
-            }
-            Some("--pages") => {
-                let value = rest.next().ok_or("--pages requires a range")?;
-                pages = Pages::parse(value.to_str().ok_or("--pages must be UTF-8")?)?;
-            }
-            Some("--name") => {
-                let value = rest.next().ok_or("--name requires a template")?;
-                name = value.to_str().ok_or("--name must be UTF-8")?.to_string();
-            }
-            Some("--force") => force = true,
-            _ => return Err(format!("unexpected argument: {}", arg.to_string_lossy())),
-        }
+    use super::Cli;
+
+    #[test]
+    fn the_cli_definition_is_valid() {
+        Cli::command().debug_assert();
     }
-
-    Ok(ExportArgs {
-        path,
-        output: output.ok_or("--out is required")?,
-        pages,
-        name,
-        force,
-    })
 }

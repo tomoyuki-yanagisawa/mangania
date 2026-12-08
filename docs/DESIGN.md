@@ -184,7 +184,7 @@ softbuffer のピクセルバッファ
 
 ## 12. CLI / ヘッドレス
 
-GUI を開かずに確認・書き出しができます。CLI は `mangania-cli`、GUI は `mangania` です。CLI はサブコマンドで指定します。
+GUI を開かずに確認・書き出しができます。CLI は `mangania-cli`、GUI は `mangania` です。CLI はサブコマンドで指定し、引数とヘルプは `clap` の derive で定義します。ページ範囲（`N` / `N-M`）だけは自前のパーサで検証します。
 
 - `mangania-cli list ARCHIVE`: 自然順のページ一覧を表示
 - `mangania-cli check ARCHIVE`: 全ページをデコードしてエラーを報告

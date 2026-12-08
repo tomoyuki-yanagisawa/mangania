@@ -1,9 +1,10 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use clap::error::ErrorKind;
 use mangania::cli::{Command, ExportArgs, Pages, parse};
 
-fn parse_args(values: &[&str]) -> Result<Command, String> {
+fn parse_args(values: &[&str]) -> Result<Command, clap::Error> {
     parse(values.iter().map(|value| OsString::from(*value)))
 }
 
@@ -13,7 +14,7 @@ fn parses_list() {
     assert_eq!(
         command,
         Command::List {
-            path: PathBuf::from("book.zip")
+            archive: PathBuf::from("book.zip")
         }
     );
 }
@@ -24,7 +25,7 @@ fn parses_check() {
     assert_eq!(
         command,
         Command::Check {
-            path: PathBuf::from("book.zip")
+            archive: PathBuf::from("book.zip")
         }
     );
 }
@@ -35,9 +36,9 @@ fn parses_export_defaults() {
     assert_eq!(
         command,
         Command::Export(ExportArgs {
-            path: PathBuf::from("book.zip"),
-            output: PathBuf::from("out"),
-            pages: Pages::all(),
+            archive: PathBuf::from("book.zip"),
+            out: PathBuf::from("out"),
+            pages: None,
             name: "{book}_{page:03}".to_string(),
             force: false,
         })
@@ -53,7 +54,7 @@ fn parses_export_range_and_force() {
     let Command::Export(export) = command else {
         panic!("not an export command");
     };
-    assert_eq!(export.pages, Pages::parse("2-5").unwrap());
+    assert_eq!(export.pages, Some(Pages::parse("2-5").unwrap()));
     assert_eq!(export.name, "{page}");
     assert!(export.force);
 }
@@ -81,11 +82,12 @@ fn rejects_an_unknown_command() {
 
 #[test]
 fn parses_help() {
-    let command = parse_args(&["--help"]).unwrap();
-    assert_eq!(command, Command::Help);
+    let error = parse_args(&["--help"]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::DisplayHelp);
 }
 
 #[test]
-fn requires_the_archive_before_export_options() {
-    assert!(parse_args(&["export", "--out", "out", "book.zip"]).is_err());
+fn parses_subcommand_help() {
+    let error = parse_args(&["export", "--help"]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::DisplayHelp);
 }
