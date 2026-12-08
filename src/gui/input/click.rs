@@ -46,8 +46,7 @@ impl ClickTracker {
         }
 
         let mut actions = Vec::new();
-        let double = mouse.double_action(button);
-        if double.is_none() {
+        let Some(double) = mouse.double_action(button) else {
             if let Some(action) = self.flush() {
                 actions.push(action);
             }
@@ -55,15 +54,12 @@ impl ClickTracker {
                 actions.push(action);
             }
             return actions;
-        }
+        };
 
         let interval = mouse.double_click_interval();
         if let Some(pending) = self.pending.take() {
             if is_double_click(&pending, button, self.cursor, now) {
-                if let Some(action) = double {
-                    actions.push(action);
-                }
-                return actions;
+                return vec![double];
             }
             if let Some(action) = pending.action {
                 actions.push(action);
@@ -84,17 +80,18 @@ impl ClickTracker {
         if debounce.is_zero() {
             return false;
         }
-        let last = self
+        let Some(last) = self
             .last_press
-            .iter()
-            .rev()
+            .iter_mut()
             .find(|(pressed, _)| *pressed == button)
-            .map(|(_, time)| *time);
-        if last.is_some_and(|last| now.saturating_duration_since(last) < debounce) {
+        else {
+            self.last_press.push((button, now));
+            return false;
+        };
+        if now.saturating_duration_since(last.1) < debounce {
             return true;
         }
-        self.last_press.retain(|(pressed, _)| *pressed != button);
-        self.last_press.push((button, now));
+        last.1 = now;
         false
     }
 
