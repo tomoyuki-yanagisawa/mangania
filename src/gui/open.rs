@@ -40,13 +40,6 @@ impl App {
                     "archive ready: {} page(s)",
                     archive.pages.len()
                 ));
-                if archive.pages.is_empty() {
-                    debug_log::log(format_args!("archive has no supported images"));
-                    self.error = Some("no supported images in archive".to_string());
-                    self.update_title();
-                    return;
-                }
-
                 let pages = Arc::clone(&archive.pages);
                 let proxy = self.proxy.clone();
                 let cache = DiskCache::default();

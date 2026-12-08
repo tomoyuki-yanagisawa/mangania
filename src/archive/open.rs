@@ -86,6 +86,9 @@ impl Entry {
             len
         ));
         match Archive::from_file(file, &path) {
+            Ok(archive) if archive.pages.is_empty() => {
+                Err(format!("{}: no supported images", path.display()))
+            }
             Ok(archive) => Ok(Self { path, archive }),
             Err(error) => Err(open_error(&path, format, len, &error)),
         }
